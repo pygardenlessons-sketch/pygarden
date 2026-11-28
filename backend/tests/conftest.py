@@ -1,4 +1,10 @@
-"""Спільне для тестів: окрема база в пам'яті для кожного тесту."""
+"""Спільне для тестів: окрема чиста база для кожного тесту.
+
+За замовчуванням — SQLite у пам'яті (швидко, нічого не треба встановлювати).
+Щоб прогнати тести на PostgreSQL, задай TEST_DATABASE_URL, наприклад:
+    TEST_DATABASE_URL=postgresql://pygarden:pygarden@localhost:5432/pygarden_test pytest
+Увага: усі таблиці в цій базі видаляються, тож не вказуй робочу базу!
+"""
 
 import os
 from collections.abc import Iterator
@@ -10,21 +16,42 @@ os.environ.setdefault("PASSWORD_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine, text
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
-from app.db import get_session
+from app.db import get_session, init_db, make_engine
 from main import app
+
+TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
+
+
+def drop_everything(engine: Engine) -> None:
+    SQLModel.metadata.drop_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    # StaticPool: усі з'єднання бачать ту саму базу в пам'яті
-    engine = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    SQLModel.metadata.create_all(engine)
+def engine() -> Iterator[Engine]:
+    """Порожня база, схему якої створено міграціями — так само, як на сервері."""
+    if TEST_DATABASE_URL:
+        engine = make_engine(TEST_DATABASE_URL)
+        drop_everything(engine)  # на випадок, якщо попередній прогін упав посередині
+    else:
+        # StaticPool: усі з'єднання бачать ту саму базу в пам'яті
+        engine = create_engine(
+            "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+        )
+    init_db(engine)
+    yield engine
+    if TEST_DATABASE_URL:
+        drop_everything(engine)
+    engine.dispose()
 
+
+@pytest.fixture
+def client(engine: Engine) -> Iterator[TestClient]:
     def test_session() -> Iterator[Session]:
         with Session(engine) as session:
             yield session

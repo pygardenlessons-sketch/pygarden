@@ -1,13 +1,17 @@
-"""Підключення до бази даних."""
+"""Підключення до бази даних і міграції."""
 
 from collections.abc import Iterator
 from pathlib import Path
 
-from sqlalchemy import Engine, inspect, text
-from sqlmodel import Session, SQLModel, create_engine
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine
+from sqlmodel import Session, create_engine
 
 from app import models  # noqa: F401 — щоб SQLModel знав про всі таблиці
 from app.settings import DATABASE_URL
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 def make_engine(url: str) -> Engine:
@@ -16,33 +20,27 @@ def make_engine(url: str) -> Engine:
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         # FastAPI обробляє запити в різних потоках — SQLite треба про це сказати
         return create_engine(url, connect_args={"check_same_thread": False})
-    return create_engine(url)
+    # postgresql://… → драйвер psycopg 3 (SQLAlchemy за замовчуванням шукає старий psycopg2)
+    if url.startswith(("postgres://", "postgresql://")):
+        url = "postgresql+psycopg://" + url.split("://", 1)[1]
+    # pool_pre_ping: перевірити з'єднання перед запитом — якщо база перезапускалась,
+    # сервер тихо перепідключиться замість помилки 500
+    return create_engine(url, pool_pre_ping=True)
 
 
 engine = make_engine(DATABASE_URL)
 
 
+def alembic_config() -> Config:
+    return Config(BACKEND_DIR / "alembic.ini")
+
+
 def init_db(target: Engine = engine) -> None:
-    """Створити таблиці, яких ще немає, і додати нові колонки до наявних.
-
-    Це найпростіша «міграція»: вона вміє лише додавати колонки, що можуть бути
-    порожніми. Коли знадобиться більше (перейменування, зміна типів) — перейдемо на Alembic.
-    """
-    SQLModel.metadata.create_all(target)
-    _add_missing_columns(target)
-
-
-def _add_missing_columns(target: Engine) -> None:
-    inspector = inspect(target)
+    """Довести схему бази до останньої версії (застосувати нові міграції з migrations/)."""
+    config = alembic_config()
     with target.begin() as connection:
-        for table in SQLModel.metadata.sorted_tables:
-            existing = {column["name"] for column in inspector.get_columns(table.name)}
-            for column in table.columns:
-                if column.name not in existing and column.nullable:
-                    column_type = column.type.compile(target.dialect)
-                    connection.execute(
-                        text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {column_type}')
-                    )
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
 
 
 def get_session() -> Iterator[Session]:

@@ -22,7 +22,8 @@ RUN useradd --create-home appuser \
     && chown appuser /app/data
 USER appuser
 
-# Тут лежить файл бази SQLite — у docker-compose сюди підключено том,
+# Тут лежить ключ шифрування паролів (password.key) або файл SQLite, якщо
+# сервер запущено без PostgreSQL. У docker-compose сюди підключено том,
 # щоб дані не зникали при перезбиранні контейнера
 VOLUME /app/data
 

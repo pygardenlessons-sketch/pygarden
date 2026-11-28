@@ -2,7 +2,8 @@
 
 import os
 
-# Де лежить база. За замовчуванням — файл SQLite у папці data/.
+# Де лежить база. У Docker — PostgreSQL (див. docker-compose.yml).
+# Без Docker за замовчуванням — файл SQLite у папці data/ (нічого не треба встановлювати).
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/pygarden.db")
 
 # На сервері з HTTPS має бути true: тоді cookie сесії передається лише через HTTPS.

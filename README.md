@@ -6,7 +6,7 @@
 
 ## Стек
 
-- **Бекенд:** Python, FastAPI, SQLModel, SQLite
+- **Бекенд:** Python, FastAPI, SQLModel, PostgreSQL, Alembic (міграції)
 - **Фронтенд:** React + TypeScript, [Vite](https://vite.dev/),
   [Pyodide](https://pyodide.org/) (Python у браузері); згодом, можливо, Phaser
 - **Хостинг:** Cloudflare Workers, static assets (фронтенд)
@@ -48,10 +48,36 @@ git push → GitHub → Cloudflare Workers Builds → pygarden.com
 docker compose up -d --build
 ```
 
-API буде доступне на http://127.0.0.1:8000 (документація — http://127.0.0.1:8000/docs).
-База даних (файл SQLite) лежить у томі Docker `pygarden-data` і не зникає при
-перезапуску чи перезбиранні. Зупинити — `docker compose down` (дані лишаються;
+Запускаються два контейнери: `db` — PostgreSQL і `api` — сервер. API буде доступне
+на http://127.0.0.1:8000 (документація — http://127.0.0.1:8000/docs).
+Дані бази лежать у томі Docker `pygarden-db` і не зникають при перезапуску чи
+перезбиранні. Зупинити — `docker compose down` (дані лишаються;
 `docker compose down -v` видалить і базу).
+
+Зазирнути в базу:
+
+```bash
+docker compose exec db psql -U pygarden -d pygarden
+```
+
+## База даних і міграції
+
+У Docker бекенд працює з **PostgreSQL**, без Docker — із файлом **SQLite**
+(`backend/data/pygarden.db`, нічого не треба встановлювати). Яку базу брати,
+каже змінна `DATABASE_URL`.
+
+Таблиці описані моделями в `backend/app/models.py`, а зміни схеми — **міграціями**
+[Alembic](https://alembic.sqlalchemy.org/) у `backend/migrations/versions/`. Сервер
+під час запуску сам застосовує нові міграції. Змінив модель — створи міграцію:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "що змінилося"
+```
+
+Перевір згенерований файл (Alembic не завжди здогадується, що колонку
+перейменовано, а не видалено й створено) і додай його в коміт. Тест
+`tests/test_migrations.py` впаде, якщо модель змінено, а міграцію — ні.
 
 ## Запуск бекенду без Docker
 
@@ -111,6 +137,10 @@ cd backend
 pip install -r requirements-dev.txt
 pytest -v
 ```
+
+За замовчуванням тести працюють із SQLite у пам'яті. Щоб прогнати їх на
+PostgreSQL (як у CI), задай `TEST_DATABASE_URL` з адресою **окремої тестової**
+бази — тести видаляють у ній усі таблиці.
 
 Стиль коду перевіряє лінтер [ruff](https://docs.astral.sh/ruff/)
 (налаштування — `backend/ruff.toml`):

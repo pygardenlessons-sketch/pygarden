@@ -32,8 +32,29 @@ jobs:
       - name: Перевірити форматування (ruff)
         run: ruff format --check .
 
-      - name: Запустити тести
+      - name: Запустити тести (SQLite)
         run: pytest -v
+
+      - name: Запустити тести (PostgreSQL)
+        run: pytest -v
+        env:
+          TEST_DATABASE_URL: postgresql://pygarden:pygarden@localhost:5432/pygarden_test
+
+    # Окремий контейнер PostgreSQL на час тестів — та сама версія, що й у docker-compose.yml
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: pygarden
+          POSTGRES_PASSWORD: pygarden
+          POSTGRES_DB: pygarden_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pygarden -d pygarden_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
 
   frontend:
     runs-on: ubuntu-latest

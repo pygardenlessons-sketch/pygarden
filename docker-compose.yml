@@ -1,14 +1,39 @@
 services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pygarden
+      POSTGRES_USER: pygarden
+      # Локально підходить пароль за замовчуванням. На сервері задай свій
+      # у файлі .env поруч із цим файлом: POSTGRES_PASSWORD=...
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pygarden}
+    volumes:
+      # Дані бази живуть у томі Docker і переживають перезапуски й перезбирання
+      - pygarden-db:/var/lib/postgresql
+    healthcheck:
+      # Сервер API стартує лише тоді, коли база вже приймає з'єднання
+      test: ["CMD-SHELL", "pg_isready -U pygarden -d pygarden"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
   api:
     build: ./backend
     ports:
       - "8000:8000"
     restart: unless-stopped
     environment:
-      DATABASE_URL: sqlite:////app/data/pygarden.db
+      # "db" — ім'я сервісу вище: Docker сам знаходить його в мережі
+      DATABASE_URL: postgresql://pygarden:${POSTGRES_PASSWORD:-pygarden}@db:5432/pygarden
+    depends_on:
+      db:
+        condition: service_healthy
     volumes:
-      # База даних живе в томі Docker і переживає перезапуски й перезбирання
+      # Тут лежить ключ шифрування паролів учнів (password.key), якщо
+      # не задано PASSWORD_ENCRYPTION_KEY
       - pygarden-data:/app/data
 
 volumes:
+  pygarden-db:
   pygarden-data:

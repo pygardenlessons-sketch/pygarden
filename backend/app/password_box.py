@@ -7,7 +7,8 @@
 
 Звідки береться ключ:
   - змінна оточення PASSWORD_ENCRYPTION_KEY (на сервері — так);
-  - інакше файл password.key поруч із базою (створюється сам — зручно локально).
+  - інакше файл data/password.key (створюється сам — зручно локально;
+    у Docker папка data/ лежить у томі pygarden-data).
 """
 
 import os
@@ -16,23 +17,14 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from app.settings import DATABASE_URL
-
-
-def _key_file() -> Path:
-    db_path = (
-        DATABASE_URL.removeprefix("sqlite:///")
-        if DATABASE_URL.startswith("sqlite:///")
-        else "data/x"
-    )
-    return Path(db_path).parent / "password.key"
+KEY_FILE = Path("data/password.key")
 
 
 @cache
 def _fernet() -> Fernet:
     key = os.getenv("PASSWORD_ENCRYPTION_KEY")
     if not key:
-        path = _key_file()
+        path = KEY_FILE
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(Fernet.generate_key())

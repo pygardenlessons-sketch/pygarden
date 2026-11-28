@@ -1,5 +1,8 @@
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from sqlmodel import Session, select
 
+from app.models import Student
 from tests.conftest import create_class_with_student, register_teacher
 
 
@@ -111,17 +114,11 @@ def test_teacher_sees_student_password(client: TestClient):
     assert row["password"] == "sad123"
 
 
-def test_password_is_not_stored_in_plain_text(client: TestClient):
-    from sqlmodel import select
-
-    from app.db import get_session
-    from app.models import Student
-    from main import app
-
+def test_password_is_not_stored_in_plain_text(client: TestClient, engine: Engine):
     register_teacher(client)
     create_class_with_student(client, username="taras", password="sad123")
-    session = next(app.dependency_overrides[get_session]())
-    student = session.exec(select(Student)).one()
+    with Session(engine) as session:
+        student = session.exec(select(Student)).one()
     assert "sad123" not in student.password_hash
     assert student.password_encrypted is not None
     assert "sad123" not in student.password_encrypted
@@ -168,23 +165,3 @@ def test_cannot_reset_password_of_other_teachers_student(client: TestClient):
         f"/api/classes/{own_class['id']}/students/{student_id}/password",
     ]:
         assert client.post(url, json={"password": "hacked1"}).status_code == 404
-
-
-def test_missing_columns_are_added_to_old_database(tmp_path):
-    """Стара база без колонки password_encrypted оновлюється при запуску."""
-    from sqlalchemy import inspect, text
-
-    from app.db import init_db, make_engine
-
-    engine = make_engine(f"sqlite:///{tmp_path / 'old.db'}")
-    with engine.begin() as connection:
-        connection.execute(
-            text(
-                "CREATE TABLE student (id INTEGER PRIMARY KEY, classroom_id INTEGER, "
-                "username VARCHAR, display_name VARCHAR, password_hash VARCHAR, "
-                "created_at DATETIME)"
-            )
-        )
-    init_db(engine)
-    columns = {c["name"] for c in inspect(engine).get_columns("student")}
-    assert "password_encrypted" in columns
