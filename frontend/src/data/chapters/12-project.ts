@@ -70,8 +70,8 @@ export const chapterProject: Chapter = {
     {
       kind: "write",
       id: "proj-best",
-      title: "Найкращий урожай",
-      task: "У словнику harvest — урожай кожної рослини. Знайди рослину з найбільшим урожаєм і виведи її назву.",
+      title: "Найкращий врожай",
+      task: "У словнику harvest — врожай кожної рослини. Знайди рослину з найбільшим врожаєм і виведи її назву.",
       starter: "",
       cases: [
         { given: 'harvest = {"томат": 12, "огірок": 20, "перець": 7}', expected: "огірок" },
@@ -84,7 +84,7 @@ export const chapterProject: Chapter = {
       solution:
         'best_name = ""\nbest_count = -1\nfor name, count in harvest.items():\n    if count > best_count:\n        best_name = name\n        best_count = count\nprint(best_name)',
       hints: [
-        "Заведи дві змінні: назву найкращої рослини й найбільший урожай. Потім пройди по словнику.",
+        "Заведи дві змінні: назву найкращої рослини й найбільший врожай. Потім пройди по словнику.",
         "Почни з best_count = -1. У циклі по harvest.items(): якщо count > best_count — запам'ятай і назву, і кількість.",
         'best_name = ""  ·  best_count = -1  ·  for name, count in harvest.items():  ·  if count > best_count: оновити обидві змінні  ·  після циклу print(best_name)',
       ],

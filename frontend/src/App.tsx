@@ -5,7 +5,7 @@
 //   #quests            — список розділів
 //   #quests/variables  — проходження розділу «Змінні»
 //   #account           — вхід / мій акаунт
-//   #teacher/3         — кабінет учителя, клас з id 3
+//   #teacher/3         — кабінет вчителя, клас з id 3
 // Тож кнопка «Назад» у браузері й телефоні працює як очікується.
 
 import { useEffect, useSyncExternalStore } from "react";
@@ -15,6 +15,7 @@ import { QuestsView } from "./components/QuestsView.tsx";
 import { TeacherView } from "./components/TeacherView.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useAccount } from "./game/account.ts";
+import { SCROLL_AREA_ID, scrollToTop } from "./scroll.ts";
 
 const VIEWS = ["garden", "quests", "account", "teacher"] as const;
 export type View = (typeof VIEWS)[number];
@@ -36,25 +37,28 @@ export default function App() {
   const account = useAccount();
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollToTop();
   }, [hash]);
 
   return (
     <>
       <TopBar view={view} />
-      {account.status === "loading" ? (
-        <main className="page">
-          <p className="muted">Завантажуємо…</p>
-        </main>
-      ) : view === "garden" ? (
-        <GardenView zoneId={id} />
-      ) : view === "quests" ? (
-        <QuestsView chapterId={id} />
-      ) : view === "account" ? (
-        <AccountView />
-      ) : (
-        <TeacherView classId={id} />
-      )}
+      {/* Прокручується лише ця область — шапка завжди на місці й на всю ширину */}
+      <div className="scroll-area" id={SCROLL_AREA_ID}>
+        {account.status === "loading" ? (
+          <main className="page">
+            <p className="muted">Завантажуємо…</p>
+          </main>
+        ) : view === "garden" ? (
+          <GardenView zoneId={id} />
+        ) : view === "quests" ? (
+          <QuestsView chapterId={id} />
+        ) : view === "account" ? (
+          <AccountView />
+        ) : (
+          <TeacherView classId={id} />
+        )}
+      </div>
     </>
   );
 }

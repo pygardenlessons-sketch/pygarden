@@ -27,7 +27,7 @@ export function AccountView() {
           <h1>Привіт, {me.name}!</h1>
           <p className="muted">
             {me.role === "teacher"
-              ? `Це акаунт учителя (${me.login}).`
+              ? `Це акаунт вчителя (${me.login}).`
               : `Це акаунт учня (логін ${me.login}). Прогрес зберігається на сервері — грати можна з будь-якого пристрою.`}
           </p>
           <div className="actions actions--center">
@@ -115,7 +115,7 @@ function StudentForm() {
   return (
     <form className="form" onSubmit={onSubmit}>
       <h1>Вхід для учня</h1>
-      <p className="muted">Логін і пароль тобі дав учитель.</p>
+      <p className="muted">Логін і пароль тобі дав вчитель.</p>
       <label>
         Логін
         <input

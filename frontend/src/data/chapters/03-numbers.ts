@@ -33,7 +33,7 @@ export const chapterNumbers: Chapter = {
     {
       kind: "fill-blank",
       id: "num-harvest",
-      title: "Урожай",
+      title: "Врожай",
       task: "Скільки всього фруктів? Постав потрібний знак між змінними, щоб вийшло 7.",
       code: "apples = 3\npears = 4\ntotal = apples ___ pears\nprint(total)",
       solution: "+",

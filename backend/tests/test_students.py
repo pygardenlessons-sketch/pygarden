@@ -6,7 +6,7 @@ from tests.conftest import create_class_with_student, register_teacher
 
 
 def setup_class(client: TestClient) -> tuple[int, int]:
-    """Учителька з класом і учнем taras / sad123. Повертає (id класу, id учня)."""
+    """Вчителька з класом і учнем taras / sad123. Повертає (id класу, id учня)."""
     register_teacher(client)
     class_id = create_class_with_student(client, username="taras", password="sad123")
     student_id = client.get(f"/api/classes/{class_id}").json()["students"][0]["id"]

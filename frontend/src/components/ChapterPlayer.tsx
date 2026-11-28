@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CHAPTERS, isChapterDone, isQuest } from "../data/course.ts";
 import type { Chapter, Step } from "../data/types.ts";
 import { useProgress } from "../game/progress.ts";
+import { scrollToTop } from "../scroll.ts";
 import { FillBlankCard } from "./FillBlankCard.tsx";
 import { PredictCard } from "./PredictCard.tsx";
 import { TipCard } from "./TipCard.tsx";
@@ -33,7 +34,7 @@ export function ChapterPlayer({ chapter }: { chapter: Chapter }) {
   function goTo(newIndex: number) {
     setIndex(newIndex);
     setFocusInput(true);
-    window.scrollTo(0, 0);
+    scrollToTop();
   }
 
   // Номер квесту серед квестів розділу (поради не рахуємо)

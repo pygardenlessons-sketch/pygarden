@@ -1,4 +1,4 @@
-// Кабінет учителя (#teacher, #teacher/<id класу>): класи, учні, їхні зірочки.
+// Кабінет вчителя (#teacher, #teacher/<id класу>): класи, учні, їхні зірочки.
 
 import { useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client.ts";
@@ -22,8 +22,8 @@ export function TeacherView({ classId }: { classId?: string }) {
     return (
       <main className="page page--narrow">
         <section className="card account-card">
-          <h1>Кабінет учителя</h1>
-          <p className="muted">Щоб створювати класи й бачити прогрес учнів, увійди як учитель.</p>
+          <h1>Кабінет вчителя</h1>
+          <p className="muted">Щоб створювати класи й бачити прогрес учнів, увійди як вчитель.</p>
           <a href="#account" className="button">
             Увійти
           </a>
@@ -118,7 +118,7 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
     `/api/classes/${classId}`,
     { refreshMs: REFRESH_MS },
   );
-  // Сховати паролі, наприклад, коли екран учителя видно всьому класу через проєктор
+  // Сховати паролі, наприклад, коли екран вчителя видно всьому класу через проєктор
   const [showPasswords, setShowPasswords] = useState(true);
   const [editing, setEditing] = useState<StudentRow | null>(null);
 

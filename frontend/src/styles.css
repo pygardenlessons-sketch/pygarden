@@ -10,6 +10,7 @@
   --code-bg: #1e2a23;
   --code-text: #e8f1ea;
   --radius: 12px;
+  --header-height: 56px;
   --mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
 }
 
@@ -20,6 +21,28 @@
 /* Атрибут hidden має перемагати будь-який display зі стилів */
 [hidden] {
   display: none !important;
+}
+
+/* Каркас сторінки: шапка зверху на всю ширину, під нею — область, яка прокручується.
+   Прокручується лише вміст, тож шапка завжди на місці й на всю ширину екрана. */
+html,
+body,
+#root {
+  height: 100%;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll-area {
+  flex: 1;
+  overflow-y: auto;
+  /* Місце під смугу прокрутки зарезервоване завжди (на світлому фоні його не видно):
+     тоді поява чи зникнення прокрутки не зсуває вміст. Сама смуга з'являється
+     лише тоді, коли вміст справді довший за екран. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -40,6 +63,11 @@ body {
   padding: 10px 20px;
   background: var(--green-dark);
   color: white;
+  min-height: var(--header-height);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10; /* тінь шапки — поверх вмісту, що прокручується під нею */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .logo {
@@ -1198,7 +1226,7 @@ body {
   cursor: pointer;
 }
 
-/* ---------- Кабінет учителя ---------- */
+/* ---------- Кабінет вчителя ---------- */
 
 .inline-form {
   display: flex;

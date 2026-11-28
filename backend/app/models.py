@@ -36,7 +36,7 @@ class Student(SQLModel, table=True):
     username: str = Field(unique=True, index=True)
     display_name: str
     password_hash: str
-    # Зашифрована копія пароля, щоб учитель міг його бачити (див. app/password_box.py)
+    # Зашифрована копія пароля, щоб вчитель міг його бачити (див. app/password_box.py)
     password_encrypted: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
