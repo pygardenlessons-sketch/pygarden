@@ -1,13 +1,26 @@
 import type { View } from "../App.tsx";
-import { starBalance, useProgress } from "../game/progress.ts";
+import { API_ENABLED } from "../api/client.ts";
+import { useAccount } from "../game/account.ts";
+import { starBalance, useProgress, useSyncStatus } from "../game/progress.ts";
 
 const TABS: { view: View; label: string }[] = [
   { view: "garden", label: "🌳 Сад" },
   { view: "quests", label: "📜 Квести" },
 ];
 
+const SYNC_ICONS = {
+  saved: { icon: "☁️", title: "Прогрес збережено" },
+  saving: { icon: "⏳", title: "Зберігаємо прогрес…" },
+  error: { icon: "⚠️", title: "Не вдалося зберегти — спробуємо ще раз автоматично" },
+};
+
 export function TopBar({ view }: { view: View }) {
   const progress = useProgress();
+  const account = useAccount();
+  const syncStatus = useSyncStatus();
+  const me = account.status === "signed-in" ? account.me : null;
+  const tabs =
+    me?.role === "teacher" ? [...TABS, { view: "teacher" as const, label: "🏫 Класи" }] : TABS;
 
   return (
     <header className="top-bar">
@@ -19,7 +32,7 @@ export function TopBar({ view }: { view: View }) {
         <span className="logo-text">PyGarden</span>
       </a>
       <nav className="tabs" aria-label="Розділи">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <a
             key={tab.view}
             className="tab"
@@ -30,9 +43,33 @@ export function TopBar({ view }: { view: View }) {
           </a>
         ))}
       </nav>
-      <span className="stars" aria-label="Зірочки">
-        ⭐ {starBalance(progress)}
-      </span>
+      <div className="top-bar-right">
+        <span className="stars" aria-label="Зірочки">
+          ⭐ {starBalance(progress)}
+          {me?.role === "student" && (
+            <span className="sync-icon" title={SYNC_ICONS[syncStatus].title}>
+              {SYNC_ICONS[syncStatus].icon}
+            </span>
+          )}
+        </span>
+        {API_ENABLED && account.status !== "loading" && (
+          <a
+            href="#account"
+            className="account-chip"
+            aria-current={view === "account" ? "page" : undefined}
+            title={me ? `${me.name} — акаунт` : "Увійти"}
+          >
+            {me ? (
+              <>
+                <span aria-hidden="true">{me.role === "teacher" ? "🍎" : "🎒"}</span>
+                <span className="account-name">{me.name.split(" ")[0]}</span>
+              </>
+            ) : (
+              "Увійти"
+            )}
+          </a>
+        )}
+      </div>
     </header>
   );
 }

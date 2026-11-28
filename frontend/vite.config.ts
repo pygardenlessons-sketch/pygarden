@@ -7,4 +7,11 @@ export default defineConfig({
   worker: {
     format: "es", // Worker із Pyodide — це ES-модуль
   },
+  server: {
+    // Локально запити /api пересилаються на бекенд (uvicorn або Docker на порту 8000).
+    // Так сайт і API для браузера — одна адреса, і cookie входу працює без CORS.
+    proxy: {
+      "/api": "http://localhost:8000",
+    },
+  },
 });

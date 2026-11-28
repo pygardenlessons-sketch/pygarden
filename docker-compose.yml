@@ -4,3 +4,11 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
+    environment:
+      DATABASE_URL: sqlite:////app/data/pygarden.db
+    volumes:
+      # База даних живе в томі Docker і переживає перезапуски й перезбирання
+      - pygarden-data:/app/data
+
+volumes:
+  pygarden-data:

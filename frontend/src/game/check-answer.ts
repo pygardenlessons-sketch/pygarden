@@ -3,6 +3,7 @@
 
 import type { FillBlankQuest, WriteCase, WriteQuest } from "../data/types.ts";
 import { explainError } from "../python/explain-error.ts";
+import { plural } from "./plural.ts";
 import type { RunFailure, RunResult } from "../python/types.ts";
 
 export const BLANK = "___";
@@ -146,11 +147,4 @@ export function judgeWrite(quest: WriteQuest, results: RunResult[]): Verdict {
 }
 
 /** «1 рядок», «2 рядки», «5 рядків». */
-function lines(count: number): string {
-  const lastTwo = count % 100;
-  const last = count % 10;
-  if (lastTwo >= 11 && lastTwo <= 14) return `${count} рядків`;
-  if (last === 1) return `${count} рядок`;
-  if (last >= 2 && last <= 4) return `${count} рядки`;
-  return `${count} рядків`;
-}
+const lines = (count: number) => plural(count, ["рядок", "рядки", "рядків"]);

@@ -1,0 +1,16 @@
+"""Налаштування з змінних оточення (з розумними значеннями для локальної розробки)."""
+
+import os
+
+# Де лежить база. За замовчуванням — файл SQLite у папці data/.
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./data/pygarden.db")
+
+# На сервері з HTTPS має бути true: тоді cookie сесії передається лише через HTTPS.
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+
+# Скільки днів діє вхід, перш ніж доведеться увійти знову.
+SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
+
+# Сайти, яким дозволено звертатися до API з браузера (через кому).
+# Локально не потрібно: Vite пересилає запити /api на бекенд сам.
+ALLOWED_ORIGINS = [origin for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin]

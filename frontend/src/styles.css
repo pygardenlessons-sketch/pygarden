@@ -120,6 +120,51 @@ body {
   }
 }
 
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-icon {
+  margin-left: 6px;
+  font-size: 0.85rem;
+}
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  color: white;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.account-chip:hover,
+.account-chip[aria-current="page"] {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+@media (max-width: 560px) {
+  .account-name {
+    display: none;
+  }
+
+  .account-chip {
+    padding: 4px 8px;
+  }
+
+  .tab {
+    padding: 6px 8px;
+  }
+}
+
 /* ---------- Сторінки ---------- */
 
 .page {
@@ -1017,4 +1062,368 @@ body {
 .result .hint-more {
   font-size: 0.85rem;
   opacity: 0.8;
+}
+
+/* ---------- Акаунт ---------- */
+
+.page--narrow {
+  max-width: 440px;
+}
+
+.page--wide {
+  max-width: 960px;
+}
+
+.card {
+  background: white;
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+}
+
+.account-card {
+  text-align: center;
+}
+
+.account-card h1 {
+  margin: 0 0 8px;
+  font-size: 1.4rem;
+  color: var(--green-dark);
+}
+
+.account-emoji {
+  margin: 0;
+  font-size: 3rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.actions--center {
+  justify-content: center;
+}
+
+.segmented {
+  display: flex;
+  margin-bottom: 20px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--green-light);
+}
+
+.segmented button {
+  flex: 1;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--green-dark);
+  cursor: pointer;
+}
+
+.segmented button[aria-selected="true"] {
+  background: var(--green);
+  color: white;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.form h1 {
+  text-align: center;
+}
+
+.form > .muted {
+  margin: -8px 0 0;
+  text-align: center;
+}
+
+.form label,
+.student-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--green-dark);
+}
+
+.form input,
+.inline-form input,
+.student-form input {
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  border: 2px solid #d8dfd9;
+  border-radius: 8px;
+  background: white;
+}
+
+.form input:focus,
+.inline-form input:focus,
+.student-form input:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
+.form-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--red-light);
+  color: var(--red);
+}
+
+.form-switch {
+  margin: 0;
+  text-align: center;
+}
+
+.link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--green);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Кабінет учителя ---------- */
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.inline-form input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.inline-form .form-error {
+  flex-basis: 100%;
+}
+
+.empty-note {
+  padding: 24px;
+  text-align: center;
+}
+
+.class-card h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--green-dark);
+}
+
+.class-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.class-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.updated-at {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums; /* цифри однакової ширини — час не «тремтить» */
+}
+
+/* Фіксована ширина: зміна напису («Сховати» ↔ «Показати», «Оновити» ↔ «Оновлюємо…»)
+   не зсуває сусідні кнопки */
+.refresh-button {
+  min-width: 9.5em;
+  text-align: center;
+}
+
+.passwords-toggle {
+  min-width: 12.5em;
+  text-align: center;
+}
+
+.class-header {
+  flex-wrap: wrap;
+}
+
+.students-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.students-table th,
+.students-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #eef1ee;
+  white-space: nowrap;
+}
+
+.students-table th {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.student-name {
+  font-weight: 600;
+}
+
+.password-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.password-cell code {
+  font-family: var(--mono);
+}
+
+.icon-button {
+  padding: 2px 6px;
+  border: 1px solid #d8dfd9;
+  border-radius: 6px;
+  background: white;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.button--danger {
+  background: white;
+  color: var(--red);
+  border: 2px solid #e7b4b0;
+  margin-left: auto; /* небезпечна дія — окремо, праворуч */
+}
+
+.button--danger:hover:not(:disabled) {
+  background: var(--red-light);
+}
+
+.edit-dialog {
+  width: min(460px, calc(100% - 32px));
+}
+
+.edit-dialog .form h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.form-note {
+  margin: -6px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+/* Текст лише для програм читання з екрана */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.icon-button--text {
+  font-size: 0.8rem;
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--green-light);
+}
+
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.stars-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 110px;
+}
+
+.stars-cell .progress-bar {
+  margin: 0;
+}
+
+.new-student {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 2px dashed #eef1ee;
+}
+
+.new-student h3 {
+  margin: 0 0 12px;
+  color: var(--green-dark);
+}
+
+.student-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+.password-field {
+  display: flex;
+  gap: 6px;
+}
+
+.password-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.password-field .button {
+  padding: 8px 12px;
+}
+
+.credentials {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: #fff6d8;
+  border: 2px solid #f2b632;
+}
+
+.credentials p {
+  margin: 0;
+}
+
+.credentials-values {
+  margin-top: 8px !important;
+  font-size: 1.05rem;
+}
+
+.credentials code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: white;
+  font-family: var(--mono);
 }

@@ -17,8 +17,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Запускаємо не від root — так безпечніше
-RUN useradd --create-home appuser
+RUN useradd --create-home appuser \
+    && mkdir -p /app/data \
+    && chown appuser /app/data
 USER appuser
+
+# Тут лежить файл бази SQLite — у docker-compose сюди підключено том,
+# щоб дані не зникали при перезбиранні контейнера
+VOLUME /app/data
 
 EXPOSE 8000
 
