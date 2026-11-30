@@ -119,6 +119,7 @@ function StudentForm() {
       <label>
         Логін
         <input
+          name="username"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
           autoComplete="username"
@@ -132,6 +133,7 @@ function StudentForm() {
         Пароль
         <input
           type="password"
+          name="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
@@ -158,9 +160,11 @@ function TeacherLoginForm({ onRegister }: { onRegister: () => void }) {
         Пошта
         <input
           type="email"
+          name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
+          // "username", а не "email": це логін, і менеджер паролів має зберегти саме його
+          autoComplete="username"
           required
         />
       </label>
@@ -168,6 +172,7 @@ function TeacherLoginForm({ onRegister }: { onRegister: () => void }) {
         Пароль
         <input
           type="password"
+          name="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
@@ -204,6 +209,7 @@ function TeacherRegisterForm({ onLogin }: { onLogin: () => void }) {
       <label>
         Ім'я (його бачитимуть учні)
         <input
+          name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"
@@ -215,9 +221,11 @@ function TeacherRegisterForm({ onLogin }: { onLogin: () => void }) {
         Пошта
         <input
           type="email"
+          name="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          autoComplete="email"
+          // "username", а не "email": це логін, і менеджер паролів має зберегти саме його
+          autoComplete="username"
           required
         />
       </label>
@@ -225,6 +233,7 @@ function TeacherRegisterForm({ onLogin }: { onLogin: () => void }) {
         Пароль (щонайменше 8 символів)
         <input
           type="password"
+          name="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="new-password"
