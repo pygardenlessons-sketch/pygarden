@@ -8,6 +8,7 @@ import { CHAPTERS, isChapterDone, questsOf } from "../data/course.ts";
 import { useAccount } from "../game/account.ts";
 import { generatePassword } from "../game/passwords.ts";
 import { plural } from "../game/plural.ts";
+import { EditClassDialog } from "./EditClassDialog.tsx";
 import { EditStudentDialog } from "./EditStudentDialog.tsx";
 
 /** Як часто таблиця класу оновлюється сама. */
@@ -73,7 +74,15 @@ function Classes({ selectedId }: { selectedId?: number }) {
       )}
 
       {selected !== undefined && (
-        <ClassDetail key={selected} classId={selected} onStudentsChanged={reload} />
+        <ClassDetail
+          key={selected}
+          classId={selected}
+          onClassesChanged={reload}
+          onClassDeleted={() => {
+            reload();
+            location.hash = "#teacher"; // відкриється перший із класів, що лишились
+          }}
+        />
       )}
     </main>
   );
@@ -112,7 +121,14 @@ function NewClassForm({ onCreated }: { onCreated: (id: number) => void }) {
   );
 }
 
-function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStudentsChanged: () => void }) {
+type ClassDetailProps = {
+  classId: number;
+  /** Змінилась кількість учнів чи назва — оновити перемикач класів угорі. */
+  onClassesChanged: () => void;
+  onClassDeleted: () => void;
+};
+
+function ClassDetail({ classId, onClassesChanged, onClassDeleted }: ClassDetailProps) {
   // Таблиця оновлюється сама кожні 30 секунд — видно, як учні проходять квести
   const { data: detail, error, reload, loading, loadedAt } = useApiData<ClassroomDetail>(
     `/api/classes/${classId}`,
@@ -121,6 +137,7 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
   // Паролі сховані за замовчуванням: екран вчителя часто видно всьому класу через проєктор
   const [showPasswords, setShowPasswords] = useState(false);
   const [editing, setEditing] = useState<StudentRow | null>(null);
+  const [editingClass, setEditingClass] = useState(false);
   // Щойно доданий учень: показуємо його дані для входу, доки вчитель не закриє плашку
   const [newStudentId, setNewStudentId] = useState<number | null>(null);
 
@@ -160,6 +177,14 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
           >
             {showPasswords ? "🙈 Сховати паролі" : "👁 Показати паролі"}
           </button>
+          <button
+            type="button"
+            className="button button--secondary"
+            title="Перейменувати або видалити клас"
+            onClick={() => setEditingClass(true)}
+          >
+            ⚙️ Клас
+          </button>
         </div>
       </div>
 
@@ -197,6 +222,20 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
         <p className="muted">У класі ще немає учнів. Додай першого нижче.</p>
       )}
 
+      {editingClass && (
+        <EditClassDialog
+          classroom={detail}
+          onClose={(result) => {
+            setEditingClass(false);
+            if (result === "deleted") onClassDeleted();
+            if (result === "renamed") {
+              reload();
+              onClassesChanged();
+            }
+          }}
+        />
+      )}
+
       {editing && (
         <EditStudentDialog
           key={editing.id}
@@ -206,7 +245,7 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
             setEditing(null);
             if (changed) {
               reload();
-              onStudentsChanged();
+              onClassesChanged();
             }
           }}
         />
@@ -217,7 +256,7 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
         onCreated={(student) => {
           setNewStudentId(student.id);
           reload();
-          onStudentsChanged();
+          onClassesChanged();
         }}
       />
 

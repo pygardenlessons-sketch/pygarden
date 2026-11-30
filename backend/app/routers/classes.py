@@ -67,6 +67,39 @@ def get_class(classroom_id: int, teacher: CurrentTeacher, db: DbSession) -> Clas
     return ClassroomDetail(id=classroom.id, name=classroom.name, students=students)  # type: ignore[arg-type]
 
 
+@router.patch("/{classroom_id}")
+def rename_class(
+    classroom_id: int, data: ClassroomCreate, teacher: CurrentTeacher, db: DbSession
+) -> ClassroomSummary:
+    """Перейменувати клас."""
+    classroom = own_classroom(db, teacher, classroom_id)
+    classroom.name = data.name
+    db.add(classroom)
+    db.commit()
+    count = db.exec(
+        select(func.count(Student.id)).where(Student.classroom_id == classroom.id)  # type: ignore[arg-type]
+    ).one()
+    return ClassroomSummary(id=classroom.id, name=classroom.name, student_count=count)  # type: ignore[arg-type]
+
+
+@router.delete("/{classroom_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_class(classroom_id: int, teacher: CurrentTeacher, db: DbSession) -> None:
+    """Видалити клас разом з усіма його учнями, їхнім прогресом і входами. Скасувати не можна."""
+    classroom = own_classroom(db, teacher, classroom_id)
+    student_ids = db.exec(select(Student.id).where(Student.classroom_id == classroom.id)).all()
+    if student_ids:
+        db.exec(
+            delete(AuthSession).where(
+                AuthSession.role == "student",
+                AuthSession.user_id.in_(student_ids),  # type: ignore[union-attr]
+            )
+        )
+        db.exec(delete(Progress).where(Progress.student_id.in_(student_ids)))  # type: ignore[union-attr]
+        db.exec(delete(Student).where(Student.classroom_id == classroom.id))
+    db.delete(classroom)
+    db.commit()
+
+
 @router.post("/{classroom_id}/students", status_code=status.HTTP_201_CREATED)
 def create_student(
     classroom_id: int, data: StudentCreate, teacher: CurrentTeacher, db: DbSession
