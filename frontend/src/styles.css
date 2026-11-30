@@ -680,6 +680,75 @@ body {
   }
 }
 
+/* Сад на PixiJS: полотно з тими ж пропорціями й рамкою, що й стара карта */
+.pixi-garden {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  background: #9aa58f; /* поки сцена вантажиться */
+}
+
+.pixi-garden-canvas,
+.pixi-garden-canvas canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pixi-garden-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: white;
+  font-weight: 700;
+}
+
+.pixi-garden-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pixi-garden-zoom .icon-button {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.pixi-garden-zoom .icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Зірочка, що летить по екрану (див. garden/flying-stars.ts) */
+.flying-star {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  font-size: 1.8rem;
+  line-height: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.25));
+}
+
+.stars {
+  display: inline-block; /* щоб лічильник міг підстрибувати */
+}
+
 .garden-hint {
   margin-top: 16px;
   padding: 16px 20px;

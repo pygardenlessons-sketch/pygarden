@@ -1,6 +1,7 @@
 import type { View } from "../App.tsx";
 import { API_ENABLED } from "../api/client.ts";
 import { useAccount } from "../game/account.ts";
+import { STAR_COUNTER_ID } from "../garden/flying-stars.ts";
 import { starBalance, useProgress, useSyncStatus } from "../game/progress.ts";
 
 const TABS: { view: View; label: string }[] = [
@@ -44,7 +45,7 @@ export function TopBar({ view }: { view: View }) {
         ))}
       </nav>
       <div className="top-bar-right">
-        <span className="stars" aria-label="Зірочки">
+        <span className="stars" id={STAR_COUNTER_ID} aria-label="Зірочки">
           ⭐ {starBalance(progress)}
           {me?.role === "student" && (
             <span className="sync-icon" title={SYNC_ICONS[syncStatus].title}>

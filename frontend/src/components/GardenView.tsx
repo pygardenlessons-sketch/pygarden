@@ -3,12 +3,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CHAPTERS, currentChapter, findChapter, isChapterOpen } from "../data/course.ts";
-import type { Chapter, GardenSpot } from "../data/types.ts";
+import type { Chapter, GardenSpot, Zone } from "../data/types.ts";
+import { PixiGarden } from "../garden/PixiGarden.tsx";
 import { useAccount } from "../game/account.ts";
 import { starBalance, unlockSpot, useProgress, type Progress } from "../game/progress.ts";
 import { useWelcomeDismissed } from "../game/welcome.ts";
 import { UnlockDialog } from "./UnlockDialog.tsx";
 import { WelcomeBanner } from "./WelcomeBanner.tsx";
+
+/** Зони, які вже малює PixiJS-сцена. */
+const PIXI_LAYOUTS = new Set<Zone["layout"]>(["flowerbeds"]);
 
 export function GardenView({ zoneId }: { zoneId?: string }) {
   const progress = useProgress();
@@ -85,18 +89,29 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
         )}
       </nav>
 
-      <div className={`garden-map garden-map--${zone.layout}`} aria-label={`Зона «${zone.name}»`}>
-        {zone.spots.map((spot) => (
-          <Spot
-            key={spot.id}
-            spot={spot}
-            unlocked={progress.unlocked.includes(spot.id)}
-            affordable={balance >= spot.cost}
-            justUnlocked={spot.id === justUnlocked}
-            onSelect={() => setSelected(spot)}
-          />
-        ))}
-      </div>
+      {/* Прототип: зона «Клумби» вже на PixiJS, решта — поки по-старому */}
+      {PIXI_LAYOUTS.has(zone.layout) ? (
+        <PixiGarden
+          zoneName={zone.name}
+          spots={zone.spots}
+          unlocked={progress.unlocked}
+          balance={balance}
+          onSelect={setSelected}
+        />
+      ) : (
+        <div className={`garden-map garden-map--${zone.layout}`} aria-label={`Зона «${zone.name}»`}>
+          {zone.spots.map((spot) => (
+            <Spot
+              key={spot.id}
+              spot={spot}
+              unlocked={progress.unlocked.includes(spot.id)}
+              affordable={balance >= spot.cost}
+              justUnlocked={spot.id === justUnlocked}
+              onSelect={() => setSelected(spot)}
+            />
+          ))}
+        </div>
+      )}
 
       <ZoneHint chapter={chapter} progress={progress} balance={balance} />
 
