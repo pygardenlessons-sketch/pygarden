@@ -38,6 +38,7 @@ body,
 
 .scroll-area {
   flex: 1;
+  position: relative; /* карта саду заповнює саме цю область */
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -281,262 +282,6 @@ body {
   padding-left: 1.3em;
 }
 
-/* ---------- Сад ---------- */
-
-/* Сад — ігровий екран, а не текст: нічого не виділяється при кліках і дотиках */
-.garden-page {
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none; /* iPhone: без меню «Копіювати» при довгому дотику */
-}
-
-.garden-map {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  /* Трава з плямами різних відтінків */
-  background:
-    radial-gradient(circle at 15% 20%, #8fc46a 0 12%, transparent 13%),
-    radial-gradient(circle at 85% 80%, #8fc46a 0 14%, transparent 15%),
-    radial-gradient(circle at 70% 15%, #7bb658 0 10%, transparent 11%),
-    #86bd62;
-}
-
-.garden-map::before,
-.garden-map::after {
-  content: "";
-  position: absolute;
-}
-
-/* Зона «Хвіртка»: доріжка через усю карту до паркану з хвірткою вгорі */
-.garden-map--gate::before {
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 16%;
-  transform: translateX(-50%);
-  background: #e3cf9f;
-}
-
-.garden-map--gate::after {
-  left: 0;
-  right: 0;
-  top: 13%;
-  height: 7%;
-  background: repeating-linear-gradient(90deg, #9a6b3f 0 2.5%, transparent 2.5% 5%);
-  border-top: 4px solid #8a5d34;
-}
-
-/* Зона «Клумби»: поперечна доріжка й круглий майданчик у центрі */
-.garden-map--flowerbeds {
-  background:
-    radial-gradient(circle at 12% 85%, #e8a0b8 0 2%, transparent 2.5%),
-    radial-gradient(circle at 90% 12%, #f2d16b 0 2%, transparent 2.5%),
-    radial-gradient(circle at 15% 20%, #8fc46a 0 12%, transparent 13%),
-    radial-gradient(circle at 85% 80%, #8fc46a 0 14%, transparent 15%),
-    #86bd62;
-}
-
-.garden-map--flowerbeds::before {
-  left: 0;
-  right: 0;
-  top: 52%;
-  height: 12%;
-  transform: translateY(-50%);
-  background: #e3cf9f;
-}
-
-.garden-map--flowerbeds::after {
-  left: 50%;
-  top: 52%;
-  width: 34%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #e3cf9f;
-}
-
-/* Зона «Город»: доріжка посередині й ряди грядок з обох боків */
-.garden-map--vegetables {
-  background:
-    repeating-linear-gradient(
-      180deg,
-      transparent 0 10%,
-      #8b6a4a 10% 13%,
-      transparent 13% 28%
-    ),
-    #86bd62;
-}
-
-.garden-map--vegetables::before {
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 14%;
-  transform: translateX(-50%);
-  background: #e3cf9f;
-}
-
-/* Зона «Альтанка»: дерев'яний настил у центрі й доріжка до нього */
-.garden-map--gazebo::before {
-  left: 50%;
-  top: 48%;
-  bottom: 0;
-  width: 14%;
-  transform: translateX(-50%);
-  background: #e3cf9f;
-}
-
-.garden-map--gazebo::after {
-  left: 50%;
-  top: 48%;
-  width: 40%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 4px solid #8a5d34;
-  background: repeating-linear-gradient(90deg, #c8955f 0 8%, #b9864f 8% 9%);
-}
-
-/* Зона «Теплиця»: скляні рами */
-.garden-map--greenhouse {
-  background:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.35) 2px, transparent 2px) 0 0 / 25% 100%,
-    linear-gradient(0deg, rgba(255, 255, 255, 0.35) 2px, transparent 2px) 0 0 / 100% 50%,
-    linear-gradient(180deg, #cfe9e4, #a9d8b8);
-}
-
-.garden-map--greenhouse::before {
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 8%;
-  transform: translateY(-50%);
-  background: #c9b48a;
-}
-
-/* Зона «Ставок»: вода посередині */
-.garden-map--pond::before {
-  left: 50%;
-  top: 50%;
-  width: 56%;
-  height: 66%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 40% 35%, #9fd3ef, #5aa7d6 70%);
-  box-shadow: 0 0 0 6px #c9b48a;
-}
-
-/* Зона «Комора»: дерев'яна підлога й полиці */
-.garden-map--pantry {
-  background: repeating-linear-gradient(0deg, #d9b98a 0 9%, #cfae7e 9% 10%);
-}
-
-.garden-map--pantry::before,
-.garden-map--pantry::after {
-  left: 4%;
-  right: 4%;
-  height: 5%;
-  background: #8a5d34;
-  border-radius: 3px;
-}
-
-.garden-map--pantry::before {
-  top: 44%;
-}
-
-.garden-map--pantry::after {
-  top: 86%;
-}
-
-/* Зона «Майстерня»: кам'яна підлога й верстак */
-.garden-map--workshop {
-  background:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.08) 2px, transparent 2px) 0 0 / 12.5% 16.6%,
-    linear-gradient(0deg, rgba(0, 0, 0, 0.08) 2px, transparent 2px) 0 0 / 12.5% 16.6%,
-    #cfcac0;
-}
-
-.garden-map--workshop::before {
-  left: 30%;
-  right: 30%;
-  top: 40%;
-  height: 24%;
-  background: #a87444;
-  border-radius: 6px;
-  box-shadow: 0 6px 0 #7c5330;
-}
-
-/* Зона «Сад трав»: шахівниця маленьких грядок */
-.garden-map--herbs {
-  background:
-    repeating-conic-gradient(#7fb85c 0 25%, #8fc46a 0 50%) 0 0 / 20% 25%;
-}
-
-.garden-map--herbs::before {
-  left: 50%;
-  top: 50%;
-  width: 30%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #e3cf9f;
-}
-
-/* Зона «Пасіка»: луг із квітами */
-.garden-map--apiary {
-  background:
-    radial-gradient(circle, #f2d16b 0 3px, transparent 4px) 0 0 / 12% 16%,
-    radial-gradient(circle, #e8a0b8 0 3px, transparent 4px) 6% 8% / 12% 16%,
-    #92c46c;
-}
-
-.garden-map--apiary::before {
-  left: 50%;
-  top: 40%;
-  width: 30%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #e3cf9f;
-}
-
-/* Зона «Фруктовий сад»: ряди крон дерев */
-.garden-map--orchard {
-  background:
-    radial-gradient(circle, #5e9a42 0 22%, transparent 23%) 0 0 / 20% 25%,
-    #86bd62;
-}
-
-.garden-map--orchard::before {
-  left: 0;
-  right: 0;
-  top: 56%;
-  height: 10%;
-  transform: translateY(-50%);
-  background: #e3cf9f;
-}
-
-/* Зона «Будиночок садівника»: галявина з доріжкою до дому */
-.garden-map--lawn::before {
-  left: 50%;
-  top: 30%;
-  bottom: 0;
-  width: 14%;
-  transform: translateX(-50%);
-  background: #e3cf9f;
-}
-
-.garden-map--lawn::after {
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 30%;
-  background: linear-gradient(180deg, #bfe3f5, rgba(191, 227, 245, 0));
-}
-
 /* ---------- Перемикач зон ---------- */
 
 /* Зон багато — один рядок із горизонтальною прокруткою */
@@ -578,116 +323,23 @@ body {
   cursor: not-allowed;
 }
 
-.spot {
+/* ---------- Сад: карта на весь екран ---------- */
+
+/* Карта займає весь екран під шапкою (усю область під нею, якою б високою не була шапка) */
+.garden-world {
   position: absolute;
-  z-index: 1; /* над доріжкою */
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 8px;
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  font: inherit;
-  color: var(--text);
-}
-
-.spot-icon {
-  font-size: clamp(2.2rem, 9vw, 3.5rem);
-  line-height: 1;
-}
-
-.spot-label,
-.spot-cost {
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.spot-label {
-  background: rgba(255, 255, 255, 0.85);
-  color: var(--green-dark);
-}
-
-/* Відновлена ділянка — більша, це нагорода */
-.spot--open .spot-icon {
-  font-size: clamp(3rem, 12vw, 4.8rem);
-}
-
-/* Заросла ділянка */
-.spot--locked {
-  cursor: pointer;
-  background: rgba(60, 80, 50, 0.25);
-  outline: 2px dashed rgba(255, 255, 255, 0.6);
-}
-
-.spot--locked .spot-icon {
-  filter: saturate(0.4) brightness(0.8);
-}
-
-.spot--locked .spot-cost {
-  background: rgba(30, 42, 35, 0.75);
-  color: white;
-}
-
-.spot--locked:hover {
-  background: rgba(60, 80, 50, 0.35);
-}
-
-/* Зірочок вистачає — ділянка м'яко пульсує, щоб привернути увагу */
-.spot--affordable {
-  outline-color: #ffe9a8;
-  animation: pulse 1.8s ease-in-out infinite;
-}
-
-.spot--affordable .spot-cost {
-  background: #f2b632;
-  color: var(--text);
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(255, 233, 168, 0.7);
-  }
-  50% {
-    box-shadow: 0 0 0 10px rgba(255, 233, 168, 0);
-  }
-}
-
-/* Щойно відновлена ділянка «виростає» */
-.spot--just-unlocked .spot-icon {
-  animation: grow 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes grow {
-  from {
-    transform: scale(0);
-  }
-  to {
-    transform: scale(1);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spot--affordable,
-  .spot--just-unlocked .spot-icon {
-    animation: none;
-  }
-}
-
-/* Сад на PixiJS: полотно з тими ж пропорціями й рамкою, що й стара карта */
-.pixi-garden {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius);
+  inset: 0;
   overflow: hidden;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  background: #9aa58f; /* поки сцена вантажиться */
+  /* Сад — ігровий екран, а не текст: нічого не виділяється при кліках і дотиках */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none; /* iPhone: без меню «Копіювати» при довгому дотику */
+}
+
+.pixi-garden {
+  position: absolute;
+  inset: 0;
+  background: #3f6e3a; /* колір лісу, поки карта вантажиться */
 }
 
 .pixi-garden-canvas,
@@ -711,26 +363,21 @@ body {
 
 .pixi-garden-zoom {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 12px;
+  top: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
 .pixi-garden-zoom .icon-button {
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   padding: 0;
   font-size: 1.2rem;
   font-weight: 700;
   border-radius: 50%;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-}
-
-.pixi-garden-zoom .icon-button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 /* Зірочка, що летить по екрану (див. garden/flying-stars.ts) */
@@ -749,12 +396,40 @@ body {
   display: inline-block; /* щоб лічильник міг підстрибувати */
 }
 
+/* Плашки поверх карти: вони ловлять кліки, а порожнє місце довкола — ні */
+.garden-overlay {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px));
+  pointer-events: none;
+}
+
+.garden-overlay > * {
+  pointer-events: auto;
+}
+
+.garden-overlay--top {
+  top: 12px;
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  border-radius: var(--radius);
+}
+
+.garden-overlay--top .welcome {
+  margin: 0;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+
+.garden-overlay--bottom {
+  bottom: 16px;
+}
+
 .garden-hint {
-  margin-top: 16px;
-  padding: 16px 20px;
+  padding: 14px 18px;
   background: white;
   border-radius: var(--radius);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
   display: flex;
   flex-wrap: wrap;
   align-items: center;

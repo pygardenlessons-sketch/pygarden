@@ -70,7 +70,8 @@ export default function App() {
           <TeacherView classId={id} />
         )}
         </div>
-        <Footer />
+        {/* Сад — карта на весь екран, футер там не потрібен */}
+        {view !== "garden" && <Footer />}
       </div>
     </>
   );

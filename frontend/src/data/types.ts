@@ -102,7 +102,7 @@ export type GardenSpot = {
 export type Zone = {
   name: string;
   emoji: string;
-  /** Вигляд карти: доріжки, паркан тощо (див. styles.css, .garden-map--…). */
+  /** Тип місцевості зони — знадобиться, коли кожна зона отримає власні малюнки. */
   layout:
     | "gate"
     | "flowerbeds"

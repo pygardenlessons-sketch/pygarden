@@ -1,24 +1,36 @@
-// Екран саду: кожен розділ курсу має свою зону з зарослими ділянками,
-// які гравець відновлює за зірочки.
+// Екран саду: уся карта саду на весь екран під шапкою. Карту тягнуть мишкою чи
+// пальцем, кожен розділ курсу — окрема зона-галявина з зарослими ділянками,
+// які гравець відновлює за зірочки. Малює карту PixiJS (див. garden/scene.ts).
 
-import { useEffect, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { CHAPTERS, currentChapter, findChapter, isChapterOpen } from "../data/course.ts";
-import type { Chapter, GardenSpot, Zone } from "../data/types.ts";
-import { PixiGarden } from "../garden/PixiGarden.tsx";
+import type { Chapter, GardenSpot } from "../data/types.ts";
 import { useAccount } from "../game/account.ts";
 import { starBalance, unlockSpot, useProgress, type Progress } from "../game/progress.ts";
 import { useWelcomeDismissed } from "../game/welcome.ts";
+import { PixiGarden } from "../garden/PixiGarden.tsx";
+import type { ZoneInfo } from "../garden/scene.ts";
 import { UnlockDialog } from "./UnlockDialog.tsx";
 import { WelcomeBanner } from "./WelcomeBanner.tsx";
 
-/** Зони, які вже малює PixiJS-сцена. */
-const PIXI_LAYOUTS = new Set<Zone["layout"]>(["flowerbeds"]);
+/** З якої зони почати: перша відкрита, де ще є що відновлювати, або поточна. */
+function startChapter(progress: Progress): Chapter {
+  return (
+    CHAPTERS.find(
+      (c) =>
+        isChapterOpen(c, progress.completed) &&
+        c.zone.spots.some((spot) => !progress.unlocked.includes(spot.id)),
+    ) ?? currentChapter(progress.completed)
+  );
+}
+
+const chapterOfSpot = (spot: GardenSpot) =>
+  CHAPTERS.find((c) => c.zone.spots.includes(spot)) ?? CHAPTERS[0]!;
 
 export function GardenView({ zoneId }: { zoneId?: string }) {
   const progress = useProgress();
   const balance = starBalance(progress);
   const [selected, setSelected] = useState<GardenSpot | null>(null);
-  const [justUnlocked, setJustUnlocked] = useState<string | null>(null);
   const account = useAccount();
   const welcomeDismissed = useWelcomeDismissed();
 
@@ -28,97 +40,99 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
   const isTeacher = account.status === "signed-in" && account.me.role === "teacher";
   const showWelcome = isNewPlayer && !isTeacher && !welcomeDismissed;
 
-  // Закрита або невідома зона — показуємо першу відкриту зону, яку ще не відновлено
-  // (або зону поточного розділу, якщо все відновлено)
+  // Які зони відкриті. Карта будується заново лише тоді, коли це змінюється.
+  const openKey = CHAPTERS.map((c) => (isChapterOpen(c, progress.completed) ? 1 : 0)).join("");
+  const zones = useMemo<ZoneInfo[]>(
+    () =>
+      CHAPTERS.map((c, i) => ({
+        id: c.id,
+        number: i + 1,
+        name: c.zone.name,
+        emoji: c.zone.emoji,
+        open: openKey[i] === "1",
+        spots: c.zone.spots,
+      })),
+    [openKey],
+  );
+
+  // Куди летить камера: зона з адреси (#garden/variables) або та, з якої варто почати.
+  // Закриту зону з адреси не показуємо — летимо до початкової.
   const requested = findChapter(zoneId);
-  const chapter =
-    requested && isChapterOpen(requested, progress.completed)
-      ? requested
-      : (CHAPTERS.find(
-          (c) =>
-            isChapterOpen(c, progress.completed) &&
-            c.zone.spots.some((spot) => !progress.unlocked.includes(spot.id)),
-        ) ?? currentChapter(progress.completed));
-  const { zone } = chapter;
-  const tabsRef = useRef<HTMLElement>(null);
+  const initial =
+    requested && isChapterOpen(requested, progress.completed) ? requested : startChapter(progress);
+  const [focus, setFocus] = useState({ zoneId: initial.id });
+  // Адреса змінилась (наприклад, перейшли за посиланням #garden/numbers) — летимо туди
+  const [addressZone, setAddressZone] = useState(zoneId);
+  if (zoneId !== addressZone) {
+    setAddressZone(zoneId);
+    if (requested) setFocus({ zoneId: requested.id });
+  }
 
-  // Прокрутити перемикач зон так, щоб поточна зона була видна
-  useEffect(() => {
-    tabsRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ inline: "center", block: "nearest" });
-  }, [chapter.id]);
+  // Зона посередині екрана — для підказки внизу й адреси сторінки
+  const [visibleId, setVisibleId] = useState(initial.id);
+  const visible = findChapter(visibleId) ?? initial;
+  const [lockedNote, setLockedNote] = useState<string | null>(null);
 
-  // Фіксуємо обрану зону в адресі (#garden → #garden/print), щоб сад не перескакував
-  // на іншу зону, щойно гравець відновить останню ділянку поточної
-  useEffect(() => {
-    if (zoneId === chapter.id) return;
-    history.replaceState(null, "", `#garden/${chapter.id}`);
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
-  }, [zoneId, chapter.id]);
+  function handleFocus(id: string) {
+    setVisibleId(id);
+    setLockedNote(null);
+    // Адреса без події hashchange: камеру це не рухає, але «Назад» і посилання працюють
+    history.replaceState(null, "", `#garden/${id}`);
+  }
+
+  function handleLockedZone(id: string) {
+    const index = CHAPTERS.findIndex((c) => c.id === id);
+    const chapter = CHAPTERS[index]!;
+    setLockedNote(
+      `Зона «${chapter.zone.name}» поки в тумані. Пройди розділ ${index} до кінця, щоб її відкрити.`,
+    );
+  }
 
   function handleUnlock(spot: GardenSpot) {
-    if (unlockSpot(spot.id)) setJustUnlocked(spot.id);
+    unlockSpot(spot.id);
     setSelected(null);
   }
 
   return (
-    <main className="page garden-page">
-      {showWelcome && <WelcomeBanner />}
+    <main className="garden-world">
+      <PixiGarden
+        zones={zones}
+        unlocked={progress.unlocked}
+        balance={balance}
+        focus={focus}
+        onSelect={setSelected}
+        onLockedZone={handleLockedZone}
+        onFocus={handleFocus}
+      />
 
-      <nav className="zone-tabs" aria-label="Зони саду" ref={tabsRef}>
-        {CHAPTERS.map((c, i) =>
-          isChapterOpen(c, progress.completed) ? (
-            <a
-              key={c.id}
-              href={`#garden/${c.id}`}
-              className="zone-tab"
-              aria-current={c === chapter ? "page" : undefined}
-            >
-              {c.zone.emoji} {c.zone.name}
-            </a>
-          ) : (
-            <span
-              key={c.id}
-              className="zone-tab zone-tab--locked"
-              title={`Пройди розділ ${i}, щоб відкрити`}
-            >
-              🔒 {c.zone.name}
-            </span>
-          ),
-        )}
-      </nav>
-
-      {/* Прототип: зона «Клумби» вже на PixiJS, решта — поки по-старому */}
-      {PIXI_LAYOUTS.has(zone.layout) ? (
-        <PixiGarden
-          zoneName={zone.name}
-          spots={zone.spots}
-          unlocked={progress.unlocked}
-          balance={balance}
-          onSelect={setSelected}
-        />
-      ) : (
-        <div className={`garden-map garden-map--${zone.layout}`} aria-label={`Зона «${zone.name}»`}>
-          {zone.spots.map((spot) => (
-            <Spot
-              key={spot.id}
-              spot={spot}
-              unlocked={progress.unlocked.includes(spot.id)}
-              affordable={balance >= spot.cost}
-              justUnlocked={spot.id === justUnlocked}
-              onSelect={() => setSelected(spot)}
-            />
-          ))}
+      {showWelcome && (
+        <div className="garden-overlay garden-overlay--top">
+          <WelcomeBanner />
         </div>
       )}
 
-      <ZoneHint chapter={chapter} progress={progress} balance={balance} />
+      <div className="garden-overlay garden-overlay--bottom">
+        {lockedNote ? (
+          <div className="garden-hint" role="status" aria-live="polite">
+            <p>{lockedNote}</p>
+            <button type="button" className="button" onClick={() => setLockedNote(null)}>
+              Зрозуміло
+            </button>
+          </div>
+        ) : (
+          <ZoneHint
+            chapter={visible}
+            progress={progress}
+            balance={balance}
+            onGoToZone={(id) => setFocus({ zoneId: id })}
+          />
+        )}
+      </div>
 
       <UnlockDialog
         spot={selected}
         balance={balance}
-        questsHref={`#quests/${chapter.id}`}
+        questsHref={`#quests/${selected ? chapterOfSpot(selected).id : visible.id}`}
         onUnlock={handleUnlock}
         onClose={() => setSelected(null)}
       />
@@ -126,73 +140,44 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
   );
 }
 
-type SpotProps = {
-  spot: GardenSpot;
-  unlocked: boolean;
-  affordable: boolean;
-  justUnlocked: boolean;
-  onSelect: () => void;
-};
-
-function Spot({ spot, unlocked, affordable, justUnlocked, onSelect }: SpotProps) {
-  const position = { left: `${spot.x}%`, top: `${spot.y}%` };
-
-  if (unlocked) {
-    return (
-      <div className={`spot spot--open${justUnlocked ? " spot--just-unlocked" : ""}`} style={position}>
-        <span className="spot-icon">{spot.emoji}</span>
-        <span className="spot-label">{spot.name}</span>
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      className={`spot spot--locked${affordable ? " spot--affordable" : ""}`}
-      style={position}
-      aria-label={`${spot.name}: заросло, відновити за ${spot.cost} ⭐`}
-      onClick={onSelect}
-    >
-      <span className="spot-icon">🌿</span>
-      <span className="spot-cost">🔒 ⭐{spot.cost}</span>
-    </button>
-  );
-}
-
 function ZoneHint({
   chapter,
   progress,
   balance,
+  onGoToZone,
 }: {
   chapter: Chapter;
   progress: Progress;
   balance: number;
+  onGoToZone: (zoneId: string) => void;
 }) {
   const { zone } = chapter;
   const index = CHAPTERS.indexOf(chapter);
   const nextChapter = CHAPTERS[index + 1];
+  const open = isChapterOpen(chapter, progress.completed);
   const zoneDone = zone.spots.every((spot) => progress.unlocked.includes(spot.id));
   const anyUnlocked = zone.spots.some((spot) => progress.unlocked.includes(spot.id));
 
   let text: string;
   let link: { href: string; label: string } | null = null;
+  let goTo: { zoneId: string; label: string } | null = null;
 
-  if (zoneDone) {
+  if (!open) {
+    text = `Зона «${zone.name}» поки в тумані. Пройди розділ ${index} до кінця, щоб її відкрити.`;
+    const previous = CHAPTERS[index - 1];
+    if (previous) link = { href: `#quests/${previous.id}`, label: "До квестів →" };
+  } else if (zoneDone) {
     if (!nextChapter) {
       text = `Зону «${zone.name}» відновлено! 🎉 Нові зони — незабаром.`;
     } else if (isChapterOpen(nextChapter, progress.completed)) {
       text = `Зону «${zone.name}» відновлено! 🎉 На тебе чекає наступна зона.`;
-      link = {
-        href: `#garden/${nextChapter.id}`,
-        label: `${nextChapter.zone.emoji} ${nextChapter.zone.name} →`,
-      };
+      goTo = { zoneId: nextChapter.id, label: `${nextChapter.zone.emoji} ${nextChapter.zone.name} →` };
     } else {
       text = `Зону «${zone.name}» відновлено! 🎉 Пройди розділ ${index + 1} до кінця, щоб відкрити зону «${nextChapter.zone.name}».`;
       link = { href: `#quests/${chapter.id}`, label: "До квестів →" };
     }
   } else if (balance > 0) {
-    text = `У тебе ⭐${balance}. Торкнись зарослої ділянки, щоб відновити її.`;
+    text = `${zone.emoji} ${zone.name}. У тебе ⭐${balance}. Торкнись зарослої ділянки, щоб відновити її.`;
   } else {
     text = anyUnlocked
       ? "Зірочки закінчились. Пройди ще квест, щоб відновлювати зону далі."
@@ -207,6 +192,11 @@ function ZoneHint({
         <a href={link.href} className="button">
           {link.label}
         </a>
+      )}
+      {goTo && (
+        <button type="button" className="button" onClick={() => onGoToZone(goTo.zoneId)}>
+          {goTo.label}
+        </button>
       )}
     </div>
   );
