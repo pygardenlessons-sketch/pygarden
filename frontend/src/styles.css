@@ -39,6 +39,8 @@ body,
 .scroll-area {
   flex: 1;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   /* Місце під смугу прокрутки зарезервоване завжди (на світлому фоні його не видно):
      тоді поява чи зникнення прокрутки не зсуває вміст. Сама смуга з'являється
      лише тоді, коли вміст справді довший за екран. */
@@ -199,6 +201,84 @@ body {
   max-width: 720px;
   margin: 24px auto;
   padding: 0 16px;
+}
+
+/* Екран розтягується на всю висоту, тож футер притиснутий донизу навіть на коротких сторінках */
+.view {
+  flex: 1 0 auto;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 16px;
+  font-size: 0.85rem;
+  color: var(--muted);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.site-footer a {
+  color: inherit;
+}
+
+.site-footer a:hover {
+  color: var(--green-dark);
+}
+
+.form-note-small {
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+/* Видалення акаунта — внизу картки, окремо від звичайних дій */
+.danger-zone-toggle {
+  margin: 24px 0 0;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.danger-zone {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  text-align: left;
+}
+
+.danger-zone h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+/* ---------- Текстові сторінки (політика конфіденційності) ---------- */
+
+.legal {
+  line-height: 1.6;
+}
+
+.legal h1 {
+  margin-bottom: 0;
+}
+
+.legal h2 {
+  margin: 28px 0 8px;
+  font-size: 1.2rem;
+  color: var(--green-dark);
+}
+
+.legal h3 {
+  margin: 16px 0 4px;
+  font-size: 1rem;
+}
+
+.legal p,
+.legal ul {
+  margin: 0 0 10px;
+}
+
+.legal ul {
+  padding-left: 1.3em;
 }
 
 /* ---------- Сад ---------- */

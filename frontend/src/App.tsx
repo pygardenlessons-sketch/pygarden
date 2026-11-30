@@ -7,11 +7,14 @@
 //   #account           — вхід / мій акаунт
 //   #teacher/3         — кабінет вчителя, клас з id 3
 //   #reset/<код>       — новий пароль вчителя за посиланням із листа
+//   #privacy           — політика конфіденційності
 // Тож кнопка «Назад» у браузері й телефоні працює як очікується.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { AccountView } from "./components/AccountView.tsx";
+import { Footer } from "./components/Footer.tsx";
 import { GardenView } from "./components/GardenView.tsx";
+import { PrivacyView } from "./components/PrivacyView.tsx";
 import { QuestsView } from "./components/QuestsView.tsx";
 import { ResetPasswordView } from "./components/ResetPasswordView.tsx";
 import { TeacherView } from "./components/TeacherView.tsx";
@@ -19,7 +22,7 @@ import { TopBar } from "./components/TopBar.tsx";
 import { useAccount } from "./game/account.ts";
 import { SCROLL_AREA_ID, scrollToTop } from "./scroll.ts";
 
-const VIEWS = ["garden", "quests", "account", "teacher", "reset"] as const;
+const VIEWS = ["garden", "quests", "account", "teacher", "reset", "privacy"] as const;
 export type View = (typeof VIEWS)[number];
 
 function subscribeToHash(listener: () => void) {
@@ -47,7 +50,11 @@ export default function App() {
       <TopBar view={view} />
       {/* Прокручується лише ця область — шапка завжди на місці й на всю ширину */}
       <div className="scroll-area" id={SCROLL_AREA_ID}>
-        {account.status === "loading" ? (
+        {/* Екран займає щонайменше всю висоту — тоді футер завжди внизу */}
+        <div className="view">
+        {view === "privacy" ? (
+          <PrivacyView />
+        ) : account.status === "loading" ? (
           <main className="page">
             <p className="muted">Завантажуємо…</p>
           </main>
@@ -62,6 +69,8 @@ export default function App() {
         ) : (
           <TeacherView classId={id} />
         )}
+        </div>
+        <Footer />
       </div>
     </>
   );

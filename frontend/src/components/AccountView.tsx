@@ -4,6 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError } from "../api/client.ts";
 import {
+  deleteTeacherAccount,
   loginStudent,
   loginTeacher,
   logout,
@@ -45,12 +46,79 @@ export function AccountView() {
               Вийти
             </button>
           </div>
+          {me.role === "teacher" && <DeleteAccount />}
         </section>
       </main>
     );
   }
 
   return <SignIn />;
+}
+
+/** Видалити акаунт вчителя: спершу розгорнути, потім підтвердити паролем. */
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const ok = confirm(
+      "Видалити акаунт назавжди? Разом із ним зникнуть усі твої класи, учні та їхній прогрес. " +
+        "Цю дію не можна скасувати.",
+    );
+    if (!ok) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteTeacherAccount(password);
+      location.hash = "#garden";
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Не вдалося видалити акаунт.");
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <p className="danger-zone-toggle">
+        <button type="button" className="link-button" onClick={() => setOpen(true)}>
+          Видалити акаунт
+        </button>
+      </p>
+    );
+  }
+
+  return (
+    <form className="form danger-zone" onSubmit={onSubmit}>
+      <h2>Видалити акаунт</h2>
+      <p className="muted">
+        Буде видалено твій акаунт, усі класи, учнів та їхній прогрес. Учні більше не зможуть
+        увійти. Щоб підтвердити, введи свій пароль.
+      </p>
+      <label>
+        Пароль
+        <input
+          type="password"
+          name="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          required
+        />
+      </label>
+      {error && <p className="form-error">{error}</p>}
+      <div className="actions">
+        <button type="submit" className="button button--danger" disabled={busy}>
+          {busy ? "Видаляємо…" : "🗑 Видалити назавжди"}
+        </button>
+        <button type="button" className="button button--secondary" onClick={() => setOpen(false)}>
+          Скасувати
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function SignIn() {
@@ -315,6 +383,13 @@ function TeacherRegisterForm({ onLogin }: { onLogin: () => void }) {
         />
       </label>
       {error && <p className="form-error">{error}</p>}
+      <p className="muted form-note-small">
+        Реєструючись, ти погоджуєшся з{" "}
+        <a href="#privacy" target="_blank" rel="noopener">
+          політикою конфіденційності
+        </a>
+        . Учнів до класу додавай лише тоді, коли маєш на це згоду батьків або рішення школи.
+      </p>
       <button type="submit" className="button" disabled={busy}>
         {busy ? "Реєструємо…" : "Зареєструватися"}
       </button>

@@ -129,6 +129,14 @@ export async function requestPasswordReset(email: string): Promise<string> {
   return detail;
 }
 
+/** Видалити акаунт вчителя (з усіма класами й учнями). Потрібен пароль. */
+export async function deleteTeacherAccount(password: string) {
+  await api("POST", "/api/auth/teacher/delete-account", { password });
+  switchToGuest();
+  set({ status: "guest" });
+  tellOtherTabs("account-changed");
+}
+
 export async function logout() {
   if (
     hasUnsavedChanges() &&

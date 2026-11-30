@@ -85,7 +85,12 @@ def rename_class(
 @router.delete("/{classroom_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_class(classroom_id: int, teacher: CurrentTeacher, db: DbSession) -> None:
     """Видалити клас разом з усіма його учнями, їхнім прогресом і входами. Скасувати не можна."""
-    classroom = own_classroom(db, teacher, classroom_id)
+    remove_classroom(db, own_classroom(db, teacher, classroom_id))
+    db.commit()
+
+
+def remove_classroom(db: Session, classroom: Classroom) -> None:
+    """Видалити клас, його учнів, їхній прогрес і входи (без commit — його робить виклик)."""
     student_ids = db.exec(select(Student.id).where(Student.classroom_id == classroom.id)).all()
     if student_ids:
         db.exec(
@@ -97,7 +102,6 @@ def delete_class(classroom_id: int, teacher: CurrentTeacher, db: DbSession) -> N
         db.exec(delete(Progress).where(Progress.student_id.in_(student_ids)))  # type: ignore[union-attr]
         db.exec(delete(Student).where(Student.classroom_id == classroom.id))
     db.delete(classroom)
-    db.commit()
 
 
 @router.post("/{classroom_id}/students", status_code=status.HTTP_201_CREATED)

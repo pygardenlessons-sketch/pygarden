@@ -3,17 +3,18 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
-from sqlmodel import select
+from sqlmodel import delete, select
 
 from app.auth import (
     COOKIE_NAME,
+    CurrentTeacher,
     CurrentUser,
     DbSession,
     end_session,
     find_current_user,
     start_session,
 )
-from app.models import Student, Teacher
+from app.models import AuthSession, Classroom, PasswordResetToken, Student, Teacher
 from app.rate_limit import (
     check,
     client_ip,
@@ -21,7 +22,8 @@ from app.rate_limit import (
     failed_logins_per_ip,
     registrations,
 )
-from app.schemas import Me, StudentLogin, TeacherLogin, TeacherRegister
+from app.routers.classes import remove_classroom
+from app.schemas import DeleteAccount, Me, StudentLogin, TeacherLogin, TeacherRegister
 from app.security import DUMMY_HASH, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["Вхід"])
@@ -108,3 +110,31 @@ def logout(
 def me(current: Annotated[CurrentUser | None, Depends(find_current_user)]) -> Me | None:
     """Хто зараз увійшов. Для гостя — null (це не помилка: гість теж грає)."""
     return me_of(current.role, current.user) if current else None
+
+
+@router.post("/teacher/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_teacher_account(
+    data: DeleteAccount,
+    teacher: CurrentTeacher,
+    db: DbSession,
+    request: Request,
+    response: Response,
+) -> None:
+    """Видалити акаунт вчителя разом з усіма його класами, учнями та їхнім прогресом.
+
+    Щоб випадковий клік (чи хтось за чужим комп'ютером) не стер усе, просимо пароль.
+    Скасувати це не можна; з резервних копій дані зникнуть за 14 днів.
+    """
+    guard = LoginGuard(request, teacher.email)
+    if not verify_password(data.password, teacher.password_hash):
+        failed = guard.failed()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Невірний пароль") from failed
+    for classroom in db.exec(select(Classroom).where(Classroom.teacher_id == teacher.id)).all():
+        remove_classroom(db, classroom)
+    db.exec(delete(PasswordResetToken).where(PasswordResetToken.teacher_id == teacher.id))
+    db.exec(
+        delete(AuthSession).where(AuthSession.role == "teacher", AuthSession.user_id == teacher.id)
+    )
+    db.delete(teacher)
+    db.commit()
+    response.delete_cookie(COOKIE_NAME)

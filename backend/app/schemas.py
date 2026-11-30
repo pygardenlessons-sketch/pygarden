@@ -43,6 +43,10 @@ class TeacherLogin(BaseModel):
     password: str
 
 
+class DeleteAccount(BaseModel):
+    password: str
+
+
 class ForgotPassword(BaseModel):
     email: Email
 
