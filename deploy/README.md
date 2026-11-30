@@ -29,10 +29,26 @@
 COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 POSTGRES_PASSWORD=...
 PASSWORD_ENCRYPTION_KEY=...
+RESEND_API_KEY=...
 ```
 
 **Збережи копію `PASSWORD_ENCRYPTION_KEY` у менеджері паролів.** Якщо ключ
 загубиться, вчителі більше не побачать паролі учнів (входити учні зможуть).
+
+## Листи (відновлення пароля вчителя)
+
+Листи «Забули пароль?» надсилає сервіс [Resend](https://resend.com) (безкоштовно —
+100 листів на день) від адреси `noreply@pygarden.com`. Для цього:
+
+1. У Resend домен `pygarden.com` додано й підтверджено (DNS-записи в Cloudflare).
+2. API-ключ Resend лежить у `/opt/pygarden/.env` як `RESEND_API_KEY`.
+
+Без ключа відновлення пароля працює, але листи не надсилаються, а лише пишуться
+в лог API (`docker compose logs api`). Записати або замінити ключ:
+
+```powershell
+ssh -t root@5.222.43.225 'cd /opt/pygarden && read -rsp "RESEND_API_KEY: " k && echo && sed -i "/^RESEND_API_KEY=/d" .env && echo "RESEND_API_KEY=$k" >> .env && docker compose up -d api'
+```
 
 ## Підключитися
 

@@ -43,6 +43,15 @@ class TeacherLogin(BaseModel):
     password: str
 
 
+class ForgotPassword(BaseModel):
+    email: Email
+
+
+class ResetPassword(BaseModel):
+    token: Annotated[str, StringConstraints(min_length=10, max_length=200)]
+    password: TeacherPassword
+
+
 class StudentLogin(BaseModel):
     username: Username
     password: str

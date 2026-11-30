@@ -61,6 +61,19 @@ export async function registerTeacher(email: string, name: string, password: str
   await signedIn(await api<Me>("POST", "/api/auth/teacher/register", { email, name, password }));
 }
 
+/** Новий пароль вчителя за посиланням із листа. Після цього вчитель одразу увійшов. */
+export async function resetTeacherPassword(token: string, password: string) {
+  await signedIn(await api<Me>("POST", "/api/auth/teacher/reset-password", { token, password }));
+}
+
+/** Надіслати вчителю лист із посиланням для нового пароля. Повертає текст для показу. */
+export async function requestPasswordReset(email: string): Promise<string> {
+  const { detail } = await api<{ detail: string }>("POST", "/api/auth/teacher/forgot-password", {
+    email,
+  });
+  return detail;
+}
+
 export async function logout() {
   if (
     hasUnsavedChanges() &&

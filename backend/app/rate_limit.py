@@ -70,7 +70,21 @@ failed_logins_per_ip = RateLimiter(limit=100, window=15 * MINUTE)
 # Реєстрації вчителів: 10 на годину з однієї адреси
 registrations = RateLimiter(limit=10, window=60 * MINUTE)
 
-ALL_LIMITERS = (failed_logins, failed_logins_per_ip, registrations)
+# «Забули пароль?»: 5 листів на годину з однієї адреси й 3 на годину на одну пошту
+# (щоб сайт не можна було використати для засипання чужої скриньки листами)
+reset_requests_per_ip = RateLimiter(limit=5, window=60 * MINUTE)
+reset_requests_per_email = RateLimiter(limit=3, window=60 * MINUTE)
+# Невдалі спроби з неправильним посиланням відновлення
+failed_resets = RateLimiter(limit=10, window=15 * MINUTE)
+
+ALL_LIMITERS = (
+    failed_logins,
+    failed_logins_per_ip,
+    registrations,
+    reset_requests_per_ip,
+    reset_requests_per_email,
+    failed_resets,
+)
 
 
 def client_ip(request: Request) -> str:

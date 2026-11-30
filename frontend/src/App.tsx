@@ -6,18 +6,20 @@
 //   #quests/variables  — проходження розділу «Змінні»
 //   #account           — вхід / мій акаунт
 //   #teacher/3         — кабінет вчителя, клас з id 3
+//   #reset/<код>       — новий пароль вчителя за посиланням із листа
 // Тож кнопка «Назад» у браузері й телефоні працює як очікується.
 
 import { useEffect, useSyncExternalStore } from "react";
 import { AccountView } from "./components/AccountView.tsx";
 import { GardenView } from "./components/GardenView.tsx";
 import { QuestsView } from "./components/QuestsView.tsx";
+import { ResetPasswordView } from "./components/ResetPasswordView.tsx";
 import { TeacherView } from "./components/TeacherView.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useAccount } from "./game/account.ts";
 import { SCROLL_AREA_ID, scrollToTop } from "./scroll.ts";
 
-const VIEWS = ["garden", "quests", "account", "teacher"] as const;
+const VIEWS = ["garden", "quests", "account", "teacher", "reset"] as const;
 export type View = (typeof VIEWS)[number];
 
 function subscribeToHash(listener: () => void) {
@@ -55,6 +57,8 @@ export default function App() {
           <QuestsView chapterId={id} />
         ) : view === "account" ? (
           <AccountView />
+        ) : view === "reset" ? (
+          <ResetPasswordView token={id} />
         ) : (
           <TeacherView classId={id} />
         )}

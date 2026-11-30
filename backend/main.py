@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from app.db import init_db
-from app.routers import auth, classes, progress
+from app.routers import auth, classes, password_reset, progress
 from app.settings import ALLOWED_ORIGINS, SITE_URL
 
 
@@ -29,6 +29,7 @@ if ALLOWED_ORIGINS:
     )
 
 app.include_router(auth.router)
+app.include_router(password_reset.router)
 app.include_router(progress.router)
 app.include_router(classes.router)
 

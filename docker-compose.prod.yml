@@ -18,6 +18,8 @@ services:
       ALLOWED_ORIGINS: https://pygarden.com,https://www.pygarden.com
       # Довіряти заголовкам X-Forwarded-* від Caddy (справжня IP-адреса й https)
       FORWARDED_ALLOW_IPS: "*"
+      # Листи «Забули пароль?» через Resend. Без ключа листи лише пишуться в лог.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
 
   caddy:
     # Веб-сервер перед API: сам отримує й оновлює HTTPS-сертифікат Let's Encrypt

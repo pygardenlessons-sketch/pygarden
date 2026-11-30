@@ -18,3 +18,8 @@ ALLOWED_ORIGINS = [origin for origin in os.getenv("ALLOWED_ORIGINS", "").split("
 
 # Адреса самої гри: туди веде головна сторінка API (api.pygarden.com → pygarden.com).
 SITE_URL = os.getenv("SITE_URL", "https://pygarden.com")
+
+# Відправка листів (відновлення пароля вчителя) через сервіс Resend: https://resend.com
+# Без ключа листи не надсилаються, а виводяться в лог сервера — зручно локально й у тестах.
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+MAIL_FROM = os.getenv("MAIL_FROM", "PyGarden <noreply@pygarden.com>")

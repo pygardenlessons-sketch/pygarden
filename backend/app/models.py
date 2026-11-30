@@ -2,6 +2,7 @@
 
 Вчитель (Teacher) створює класи (Classroom), у класи додає учнів (Student).
 У кожного учня — один запис прогресу (Progress). AuthSession — хто зараз увійшов.
+PasswordResetToken — посилання «Забули пароль?», надіслане вчителю на пошту.
 """
 
 from datetime import UTC, datetime
@@ -55,4 +56,12 @@ class AuthSession(SQLModel, table=True):
     token_hash: str = Field(primary_key=True)
     role: str  # "teacher" або "student"
     user_id: int = Field(index=True)
+    expires_at: datetime
+
+
+class PasswordResetToken(SQLModel, table=True):
+    """Одноразове посилання для нового пароля вчителя. Як і для сесій — зберігаємо лише хеш."""
+
+    token_hash: str = Field(primary_key=True)
+    teacher_id: int = Field(foreign_key="teacher.id", index=True)
     expires_at: datetime

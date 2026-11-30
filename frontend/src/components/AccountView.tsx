@@ -8,10 +8,11 @@ import {
   loginTeacher,
   logout,
   registerTeacher,
+  requestPasswordReset,
   useAccount,
 } from "../game/account.ts";
 
-type Tab = "student" | "teacher-login" | "teacher-register";
+type Tab = "student" | "teacher-login" | "teacher-register" | "teacher-forgot";
 
 export function AccountView() {
   const account = useAccount();
@@ -78,7 +79,13 @@ function SignIn() {
         </div>
 
         {tab === "student" && <StudentForm />}
-        {tab === "teacher-login" && <TeacherLoginForm onRegister={() => setTab("teacher-register")} />}
+        {tab === "teacher-login" && (
+          <TeacherLoginForm
+            onRegister={() => setTab("teacher-register")}
+            onForgot={() => setTab("teacher-forgot")}
+          />
+        )}
+        {tab === "teacher-forgot" && <ForgotPasswordForm onLogin={() => setTab("teacher-login")} />}
         {tab === "teacher-register" && <TeacherRegisterForm onLogin={() => setTab("teacher-login")} />}
       </section>
     </main>
@@ -148,7 +155,7 @@ function StudentForm() {
   );
 }
 
-function TeacherLoginForm({ onRegister }: { onRegister: () => void }) {
+function TeacherLoginForm({ onRegister, onForgot }: { onRegister: () => void; onForgot: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { busy, error, onSubmit } = useSubmit(() => loginTeacher(email, password), "#teacher");
@@ -184,9 +191,75 @@ function TeacherLoginForm({ onRegister }: { onRegister: () => void }) {
         {busy ? "Входимо…" : "Увійти"}
       </button>
       <p className="muted form-switch">
+        <button type="button" className="link-button" onClick={onForgot}>
+          Забули пароль?
+        </button>
+      </p>
+      <p className="muted form-switch">
         Ще немає акаунта?{" "}
         <button type="button" className="link-button" onClick={onRegister}>
           Зареєструватися
+        </button>
+      </p>
+    </form>
+  );
+}
+
+function ForgotPasswordForm({ onLogin }: { onLogin: () => void }) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setSent(await requestPasswordReset(email));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Щось пішло не так. Спробуй ще раз.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={onSubmit}>
+      <h1>Новий пароль</h1>
+      {sent ? (
+        <>
+          <p className="form-note">📬 {sent}</p>
+          <p className="muted">
+            Відкрий посилання з листа — воно діє 1 годину. Листа немає? Перевір папку «Спам» або
+            спробуй ще раз за кілька хвилин.
+          </p>
+        </>
+      ) : (
+        <>
+          <p className="muted">
+            Впиши пошту свого акаунта вчителя — надішлемо на неї посилання для нового пароля.
+          </p>
+          <label>
+            Пошта
+            <input
+              type="email"
+              name="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
+          {error && <p className="form-error">{error}</p>}
+          <button type="submit" className="button" disabled={busy}>
+            {busy ? "Надсилаємо…" : "Надіслати посилання"}
+          </button>
+        </>
+      )}
+      <p className="muted form-switch">
+        <button type="button" className="link-button" onClick={onLogin}>
+          ← Повернутися до входу
         </button>
       </p>
     </form>
