@@ -17,7 +17,9 @@
 - firewall `ufw`: відкриті лише 22 (SSH), 80 і 443;
 - автоматичні оновлення безпеки (`unattended-upgrades`);
 - swap 2 ГБ (пам'яті лише 1 ГБ);
-- Docker із обмеженням розміру логів.
+- Docker із обмеженням розміру логів;
+- щоденна резервна копія бази (див. нижче);
+- автоматичне оновлення бекенду після push у `main` (див. нижче).
 
 ## Секрети
 
@@ -39,15 +41,53 @@ ssh root@5.222.43.225
 cd /opt/pygarden
 ```
 
-## Оновити бекенд після push
+## Оновлення бекенду (автоматично)
+
+```
+git push у main → GitHub Actions: тести → deploy → сервер: deploy/update.sh
+```
+
+Після кожного push у `main`, якщо всі тести пройшли, GitHub Actions підключається
+до сервера й запускає `deploy/update.sh`. Скрипт:
+
+1. робить резервну копію бази;
+2. забирає код із GitHub (`git reset --hard origin/main`);
+3. перезбирає й перезапускає контейнери (міграції бази застосовуються самі);
+4. перевіряє, що API відповідає, — інакше крок deploy в Actions стає червоним.
+
+Для цього в GitHub (Settings → Secrets and variables → Actions) збережено секрет
+`DEPLOY_SSH_KEY` — окремий SSH-ключ. На сервері в `~/.ssh/authorized_keys` він
+обмежений командою `command="/opt/pygarden/deploy/update.sh",restrict`: навіть
+якщо ключ украдуть, ним можна лише запустити оновлення, а не керувати сервером.
+
+Оновити вручну (наприклад, якщо Actions не спрацював):
+
+```bash
+ssh root@5.222.43.225 /opt/pygarden/deploy/update.sh
+```
+
+## Резервні копії бази
+
+- Щодня о 03:30 UTC cron (`/etc/cron.d/pygarden-backup`) запускає `deploy/backup.sh`;
+  також копія робиться перед кожним оновленням.
+- Копії лежать у `/var/backups/pygarden/` і зберігаються 14 днів. Журнал —
+  `/var/log/pygarden-backup.log`.
+- Копії лежать на тому самому сервері: вони рятують від невдалої міграції чи
+  випадкового видалення, але не від втрати сервера. Від цього — Hetzner Backups
+  (знімки всього диска, +20% до ціни) або періодично завантажуй копію собі:
+
+```powershell
+scp "root@5.222.43.225:/var/backups/pygarden/*daily.dump" .
+```
+
+Відновити базу з копії (усі нинішні дані буде замінено!):
 
 ```bash
 cd /opt/pygarden
-git pull
-docker compose up -d --build
+docker compose stop api
+docker compose exec -T db pg_restore -U pygarden -d pygarden --clean --if-exists   < /var/backups/pygarden/pygarden-2026-12-01_0330-daily.dump
+docker compose start api
 ```
-
-Міграції бази застосовуються самі під час запуску API.
 
 ## Корисне
 
@@ -56,4 +96,5 @@ docker compose ps                  # що запущено
 docker compose logs -f api         # логи API (Ctrl+C — вийти)
 docker compose logs caddy          # логи Caddy (наприклад, про сертифікат)
 docker compose exec db psql -U pygarden -d pygarden   # зазирнути в базу
+ls -lh /var/backups/pygarden       # резервні копії
 ```

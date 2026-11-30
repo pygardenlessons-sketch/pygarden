@@ -21,6 +21,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
 from app.db import get_session, init_db, make_engine
+from app.rate_limit import ALL_LIMITERS
 from main import app
 
 TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL")
@@ -30,6 +31,14 @@ def drop_everything(engine: Engine) -> None:
     SQLModel.metadata.drop_all(engine)
     with engine.begin() as connection:
         connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits() -> Iterator[None]:
+    """Кожен тест починає з чистими лічильниками спроб входу."""
+    for limiter in ALL_LIMITERS:
+        limiter.clear()
+    yield
 
 
 @pytest.fixture

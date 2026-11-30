@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlmodel import select
 
 from app.auth import (
@@ -14,12 +14,37 @@ from app.auth import (
     start_session,
 )
 from app.models import Student, Teacher
+from app.rate_limit import (
+    check,
+    client_ip,
+    failed_logins,
+    failed_logins_per_ip,
+    registrations,
+)
 from app.schemas import Me, StudentLogin, TeacherLogin, TeacherRegister
 from app.security import DUMMY_HASH, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["Вхід"])
 
 WRONG_CREDENTIALS = "Невірний логін або пароль"
+
+
+class LoginGuard:
+    """Обмеження невдалих спроб входу (див. app/rate_limit.py)."""
+
+    def __init__(self, request: Request, login: str) -> None:
+        self.ip = client_ip(request)
+        self.key = f"{self.ip}|{login}"
+        check(failed_logins_per_ip, self.ip)
+        check(failed_logins, self.key)
+
+    def failed(self) -> HTTPException:
+        failed_logins.hit(self.key)
+        failed_logins_per_ip.hit(self.ip)
+        return HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CREDENTIALS)
+
+    def succeeded(self) -> None:
+        failed_logins.reset(self.key)
 
 
 def me_of(role: str, user: Teacher | Student) -> Me:
@@ -29,7 +54,12 @@ def me_of(role: str, user: Teacher | Student) -> Me:
 
 
 @router.post("/teacher/register", status_code=status.HTTP_201_CREATED)
-def register_teacher(data: TeacherRegister, db: DbSession, response: Response) -> Me:
+def register_teacher(
+    data: TeacherRegister, db: DbSession, request: Request, response: Response
+) -> Me:
+    ip = client_ip(request)
+    check(registrations, ip)
+    registrations.hit(ip)
     if db.exec(select(Teacher).where(Teacher.email == data.email)).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Вчитель із такою поштою вже зареєстрований")
     teacher = Teacher(email=data.email, name=data.name, password_hash=hash_password(data.password))
@@ -41,22 +71,26 @@ def register_teacher(data: TeacherRegister, db: DbSession, response: Response) -
 
 
 @router.post("/teacher/login")
-def login_teacher(data: TeacherLogin, db: DbSession, response: Response) -> Me:
+def login_teacher(data: TeacherLogin, db: DbSession, request: Request, response: Response) -> Me:
+    guard = LoginGuard(request, data.email)
     teacher = db.exec(select(Teacher).where(Teacher.email == data.email)).first()
     # Перевіряємо пароль навіть для неіснуючої пошти — щоб вхід тривав однаково довго
     if not verify_password(data.password, teacher.password_hash if teacher else DUMMY_HASH):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CREDENTIALS)
+        raise guard.failed()
     assert teacher is not None
+    guard.succeeded()
     start_session(db, response, "teacher", teacher.id)  # type: ignore[arg-type]
     return me_of("teacher", teacher)
 
 
 @router.post("/student/login")
-def login_student(data: StudentLogin, db: DbSession, response: Response) -> Me:
+def login_student(data: StudentLogin, db: DbSession, request: Request, response: Response) -> Me:
+    guard = LoginGuard(request, data.username)
     student = db.exec(select(Student).where(Student.username == data.username)).first()
     if not verify_password(data.password, student.password_hash if student else DUMMY_HASH):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, WRONG_CREDENTIALS)
+        raise guard.failed()
     assert student is not None
+    guard.succeeded()
     start_session(db, response, "student", student.id)  # type: ignore[arg-type]
     return me_of("student", student)
 

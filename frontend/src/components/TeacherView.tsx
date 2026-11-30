@@ -118,12 +118,18 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
     `/api/classes/${classId}`,
     { refreshMs: REFRESH_MS },
   );
-  // Сховати паролі, наприклад, коли екран вчителя видно всьому класу через проєктор
-  const [showPasswords, setShowPasswords] = useState(true);
+  // Паролі сховані за замовчуванням: екран вчителя часто видно всьому класу через проєктор
+  const [showPasswords, setShowPasswords] = useState(false);
   const [editing, setEditing] = useState<StudentRow | null>(null);
+  // Щойно доданий учень: показуємо його дані для входу, доки вчитель не закриє плашку
+  const [newStudentId, setNewStudentId] = useState<number | null>(null);
 
   if (error) return <p className="form-error">{error}</p>;
   if (!detail) return <p className="muted">Завантажуємо…</p>;
+
+  // Беремо учня з таблиці, а не з моменту створення: якщо вчитель змінив логін чи пароль,
+  // плашка покаже нові дані, а якщо видалив учня — зникне
+  const newStudent = detail.students.find((s) => s.id === newStudentId);
 
   return (
     <section className="card class-card">
@@ -208,11 +214,39 @@ function ClassDetail({ classId, onStudentsChanged }: { classId: number; onStuden
 
       <NewStudentForm
         classId={classId}
-        onCreated={() => {
+        onCreated={(student) => {
+          setNewStudentId(student.id);
           reload();
           onStudentsChanged();
         }}
       />
+
+      {newStudent && (
+        <div className="credentials" role="status">
+          <button
+            type="button"
+            className="icon-button credentials-close"
+            aria-label="Закрити"
+            title="Закрити"
+            onClick={() => setNewStudentId(null)}
+          >
+            ✕
+          </button>
+          <p>
+            ✅ <strong>{newStudent.display_name}</strong> — у класі. Передай учню дані для входу:
+          </p>
+          <p className="credentials-values">
+            Логін: <code>{newStudent.username}</code>
+            {newStudent.password !== null && (
+              <>
+                {" "}
+                · Пароль: <code>{newStudent.password}</code>
+              </>
+            )}
+          </p>
+          <p className="muted">Пароль завжди можна подивитися в таблиці — кнопка «👁 Показати паролі».</p>
+        </div>
+      )}
     </section>
   );
 }
@@ -320,14 +354,13 @@ function formatDate(iso: string): string {
   });
 }
 
-function NewStudentForm({ classId, onCreated }: { classId: number; onCreated: () => void }) {
+type NewStudentProps = { classId: number; onCreated: (student: StudentRow) => void };
+
+function NewStudentForm({ classId, onCreated }: NewStudentProps) {
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState(generatePassword);
   const [error, setError] = useState<string | null>(null);
-  const [created, setCreated] = useState<{ name: string; username: string; password: string } | null>(
-    null,
-  );
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -337,13 +370,11 @@ function NewStudentForm({ classId, onCreated }: { classId: number; onCreated: ()
         username,
         password,
       });
-      // Пароль більше ніде не побачити (він зберігається лише як хеш) — показуємо його зараз
-      setCreated({ name: student.display_name, username: student.username, password });
       setDisplayName("");
       setUsername("");
       setPassword(generatePassword());
       setError(null);
-      onCreated();
+      onCreated(student);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Не вдалося додати учня.");
     }
@@ -402,18 +433,6 @@ function NewStudentForm({ classId, onCreated }: { classId: number; onCreated: ()
         </button>
       </form>
       {error && <p className="form-error">{error}</p>}
-
-      {created && (
-        <div className="credentials" role="status">
-          <p>
-            ✅ <strong>{created.name}</strong> — у класі. Передай учню дані для входу —{" "}
-            <strong>пароль більше ніде не буде видно</strong>:
-          </p>
-          <p className="credentials-values">
-            Логін: <code>{created.username}</code> · Пароль: <code>{created.password}</code>
-          </p>
-        </div>
-      )}
     </div>
   );
 }

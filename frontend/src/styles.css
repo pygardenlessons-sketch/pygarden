@@ -1438,15 +1438,28 @@ body {
   border-radius: var(--radius);
   background: #fff6d8;
   border: 2px solid #f2b632;
+  position: relative;
 }
 
 .credentials p {
   margin: 0;
+  padding-right: 32px; /* місце для кнопки ✕ */
 }
 
 .credentials-values {
   margin-top: 8px !important;
   font-size: 1.05rem;
+}
+
+.credentials .muted {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+
+.credentials-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
 }
 
 .credentials code {

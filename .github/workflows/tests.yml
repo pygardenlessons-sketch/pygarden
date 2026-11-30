@@ -90,3 +90,24 @@ jobs:
 
       - name: Перевірити типи й зібрати сайт
         run: npm run build
+
+  # Оновити бекенд на сервері — лише для main і лише якщо всі тести пройшли.
+  # Ключ DEPLOY_SSH_KEY уміє тільки одне: запустити deploy/update.sh на сервері
+  # (так налаштовано в ~/.ssh/authorized_keys сервера). Див. deploy/README.md.
+  deploy:
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: deploy
+
+    steps:
+      - name: Оновити бекенд на api.pygarden.com
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Відбиток сервера — щоб ніхто не підмінив його по дорозі
+          echo "5.222.43.225 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF1MQEdqcvuvd9hF+tY2+FC3LRbYAbIwTUDhnIXmo2Xe" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key root@5.222.43.225
