@@ -22,7 +22,9 @@ main() {
   echo "Версія: $(git log --oneline -1)"
 
   docker compose up -d --build --remove-orphans
+  # Прибрати старі образи й кеш збирання старший за тиждень, щоб не забивати диск
   docker image prune -f >/dev/null
+  docker builder prune -f --filter until=168h >/dev/null
 
   # Переконатися, що API піднявся (міграції застосовуються під час запуску)
   for _ in $(seq 1 30); do

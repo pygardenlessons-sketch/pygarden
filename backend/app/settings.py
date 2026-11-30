@@ -15,3 +15,6 @@ SESSION_DAYS = int(os.getenv("SESSION_DAYS", "30"))
 # Сайти, яким дозволено звертатися до API з браузера (через кому).
 # Локально не потрібно: Vite пересилає запити /api на бекенд сам.
 ALLOWED_ORIGINS = [origin for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin]
+
+# Адреса самої гри: туди веде головна сторінка API (api.pygarden.com → pygarden.com).
+SITE_URL = os.getenv("SITE_URL", "https://pygarden.com")

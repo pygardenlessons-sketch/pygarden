@@ -3,11 +3,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import RedirectResponse
 
 from app.db import init_db
 from app.routers import auth, classes, progress
-from app.settings import ALLOWED_ORIGINS
+from app.settings import ALLOWED_ORIGINS, SITE_URL
 
 
 @asynccontextmanager
@@ -33,21 +33,10 @@ app.include_router(progress.router)
 app.include_router(classes.router)
 
 
-@app.get("/", response_class=HTMLResponse)
-def home() -> str:
-    return """
-    <!DOCTYPE html>
-    <html lang="uk">
-    <head>
-        <meta charset="UTF-8">
-        <title>PyGarden</title>
-    </head>
-    <body style="font-family: sans-serif; text-align: center; margin-top: 20vh;">
-        <h1>Привіт! 🌱</h1>
-        <p>Тут скоро виросте сад, який навчить тебе Python.</p>
-    </body>
-    </html>
-    """
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """Сама гра живе на pygarden.com, а тут лише API — відправляємо туди."""
+    return RedirectResponse(SITE_URL)
 
 
 @app.get("/api/health")

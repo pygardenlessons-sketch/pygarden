@@ -12,9 +12,8 @@ def test_health_returns_ok():
     assert response.json() == {"status": "ok"}
 
 
-def test_home_page_greets_player():
-    response = client.get("/")
+def test_home_page_sends_visitors_to_the_game():
+    response = client.get("/", follow_redirects=False)
 
-    assert response.status_code == 200
-    assert "text/html" in response.headers["content-type"]
-    assert "PyGarden" in response.text
+    assert response.status_code == 307
+    assert response.headers["location"] == "https://pygarden.com"
