@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 
 from app import mailer, settings
 from app.models import PasswordResetToken, utcnow
+from app.rate_limit import registrations
 from tests.conftest import register_teacher
 
 EMAIL = "olena@school.ua"
@@ -173,3 +174,44 @@ def test_mailer_sends_request_to_resend(monkeypatch):
     assert captured["url"] == "https://api.resend.com/emails"
     assert captured["auth"] == "Bearer re_test_key"
     assert b'"to": ["olena@school.ua"]' in captured["body"]
+
+
+def test_one_address_gets_at_most_ten_letters_a_day(client: TestClient, outbox, monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr("app.rate_limit.time.monotonic", lambda: now[0])
+    emails = [f"t{number}@school.ua" for number in range(11)]
+    for email in emails:
+        register_teacher(TestClient(client.app), email=email)
+        registrations.clear()  # тут перевіряємо листи, а не ліміт реєстрацій
+
+    for email in emails[:5]:
+        assert request_link(client, email).status_code == 202
+    assert request_link(client, emails[5]).status_code == 429  # 5 на годину
+
+    now[0] += 61 * 60  # минула година
+    for email in emails[5:10]:
+        assert request_link(client, email).status_code == 202
+    now[0] += 61 * 60  # ще година — але за добу вже 10
+    assert request_link(client, emails[10]).status_code == 429
+    assert len(outbox) == 10
+
+
+def test_daily_total_of_letters_is_capped(client: TestClient, outbox, monkeypatch):
+    monkeypatch.setattr("app.rate_limit.reset_emails_total_daily.limit", 2)
+    for number in range(3):
+        register_teacher(TestClient(client.app), email=f"t{number}@school.ua")
+
+    answers = [request_link(client, f"t{number}@school.ua") for number in range(3)]
+
+    # Відповідь та сама (не підказуємо, що ліміт вичерпано), але третій лист не пішов
+    assert [a.status_code for a in answers] == [202, 202, 202]
+    assert len({a.json()["detail"] for a in answers}) == 1
+    assert [letter["to"] for letter in outbox] == ["t0@school.ua", "t1@school.ua"]
+
+
+def test_unknown_emails_do_not_use_up_the_daily_total(client: TestClient, outbox, monkeypatch):
+    monkeypatch.setattr("app.rate_limit.reset_emails_total_daily.limit", 1)
+    register_teacher(client, email=EMAIL)
+    request_link(client, "nobody@school.ua")
+    request_link(client, EMAIL)
+    assert [letter["to"] for letter in outbox] == [EMAIL]

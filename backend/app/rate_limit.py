@@ -70,10 +70,18 @@ failed_logins_per_ip = RateLimiter(limit=100, window=15 * MINUTE)
 # Реєстрації вчителів: 10 на годину з однієї адреси
 registrations = RateLimiter(limit=10, window=60 * MINUTE)
 
-# «Забули пароль?»: 5 листів на годину з однієї адреси й 3 на годину на одну пошту
-# (щоб сайт не можна було використати для засипання чужої скриньки листами)
+DAY = 24 * 60 * MINUTE
+
+# «Забули пароль?» — щоб сайт не можна було використати для засипання чужої скриньки
+# листами і щоб ніхто не вичерпав безкоштовні 100 листів Resend на день:
+#   з однієї адреси — 5 запитів на годину і 10 на добу;
+#   на одну пошту — 3 листи на годину і 5 на добу;
+#   усього — не більше 50 листів на добу (решта ліміту Resend лишається про запас).
 reset_requests_per_ip = RateLimiter(limit=5, window=60 * MINUTE)
+reset_requests_per_ip_daily = RateLimiter(limit=10, window=DAY)
 reset_requests_per_email = RateLimiter(limit=3, window=60 * MINUTE)
+reset_requests_per_email_daily = RateLimiter(limit=5, window=DAY)
+reset_emails_total_daily = RateLimiter(limit=50, window=DAY)
 # Невдалі спроби з неправильним посиланням відновлення
 failed_resets = RateLimiter(limit=10, window=15 * MINUTE)
 
@@ -82,7 +90,10 @@ ALL_LIMITERS = (
     failed_logins_per_ip,
     registrations,
     reset_requests_per_ip,
+    reset_requests_per_ip_daily,
     reset_requests_per_email,
+    reset_requests_per_email_daily,
+    reset_emails_total_daily,
     failed_resets,
 )
 

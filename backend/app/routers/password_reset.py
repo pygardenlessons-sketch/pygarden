@@ -7,8 +7,10 @@
    а сам він одразу входить із новим паролем.
 
 Посилання одноразове й діє 1 годину. У базі зберігається лише хеш токена.
+Скільки листів можна попросити — див. ліміти «Забули пароль?» в app/rate_limit.py.
 """
 
+import logging
 from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
@@ -22,14 +24,20 @@ from app.rate_limit import (
     check,
     client_ip,
     failed_resets,
+    reset_emails_total_daily,
     reset_requests_per_email,
+    reset_requests_per_email_daily,
     reset_requests_per_ip,
+    reset_requests_per_ip_daily,
 )
 from app.routers.auth import me_of
 from app.schemas import ForgotPassword, Me, ResetPassword
 from app.security import hash_password, new_token, token_hash
 
 router = APIRouter(prefix="/api/auth/teacher", tags=["Вхід"])
+logger = logging.getLogger("pygarden.mail")
+
+GLOBAL_KEY = "all"
 
 TOKEN_LIFETIME = timedelta(hours=1)
 LINK_INVALID = "Посилання недійсне або застаріло. Попроси новий лист на сторінці входу."
@@ -52,13 +60,25 @@ def forgot_password(
     data: ForgotPassword, db: DbSession, request: Request, background: BackgroundTasks
 ) -> dict[str, str]:
     ip = client_ip(request)
-    check(reset_requests_per_ip, ip)
-    check(reset_requests_per_email, data.email)
-    reset_requests_per_ip.hit(ip)
-    reset_requests_per_email.hit(data.email)
+    per_ip = (reset_requests_per_ip, reset_requests_per_ip_daily)
+    per_email = (reset_requests_per_email, reset_requests_per_email_daily)
+    for limiter in per_ip:
+        check(limiter, ip)
+    for limiter in per_email:
+        check(limiter, data.email)
+    for limiter in per_ip:
+        limiter.hit(ip)
+    for limiter in per_email:
+        limiter.hit(data.email)
 
     teacher = db.exec(select(Teacher).where(Teacher.email == data.email)).first()
+    if teacher is not None and reset_emails_total_daily.retry_after(GLOBAL_KEY):
+        # Загальний денний ліміт листів вичерпано. Відповідаємо як завжди (щоб не
+        # підказувати, чи є така пошта), але лист не надсилаємо.
+        logger.warning("Денний ліміт листів «Забули пароль?» вичерпано — лист не надіслано")
+        teacher = None
     if teacher is not None:
+        reset_emails_total_daily.hit(GLOBAL_KEY)
         # Діє лише останнє посилання — попередні скасовуємо
         db.exec(delete(PasswordResetToken).where(PasswordResetToken.teacher_id == teacher.id))
         token = new_token()
