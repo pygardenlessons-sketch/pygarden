@@ -72,7 +72,7 @@ def test_change_password_logs_student_out(client: TestClient):
         f"/api/classes/{class_id}/students/{student_id}", json={"password": "kvit777"}
     )
     assert response.json()["password"] == "kvit777"
-    assert device.get("/api/auth/me").status_code == 401
+    assert device.get("/api/auth/me").json() is None
     assert student_login(client, "taras", "kvit777") == 200
 
 
@@ -94,7 +94,7 @@ def test_delete_student_with_progress(client: TestClient):
     assert client.get(f"/api/classes/{class_id}").json()["students"] == []
     assert client.get("/api/classes").json()[0]["student_count"] == 0
     # Учня розлогінено, увійти більше не вийде
-    assert device.get("/api/auth/me").status_code == 401
+    assert device.get("/api/auth/me").json() is None
     assert student_login(client, "taras", "sad123") == 401
 
     # Логін звільнився — його можна дати новому учню

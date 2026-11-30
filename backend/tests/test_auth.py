@@ -62,7 +62,7 @@ def test_short_teacher_password_rejected(client: TestClient):
 def test_teacher_login_and_logout(client: TestClient):
     register_teacher(client)
     client.post("/api/auth/logout")
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json() is None
 
     wrong = client.post(
         "/api/auth/teacher/login", json={"email": "olena@school.ua", "password": "nope-nope"}
@@ -106,9 +106,16 @@ def test_student_wrong_password_and_unknown_user_look_the_same(client: TestClien
 
 
 def test_me_without_login(client: TestClient):
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json() is None
 
 
 def test_forged_cookie_is_rejected(client: TestClient):
     client.cookies.set("pygarden_session", "made-up-token")
-    assert client.get("/api/auth/me").status_code == 401
+    assert client.get("/api/auth/me").json() is None
+
+
+def test_guest_gets_null_instead_of_error(client: TestClient):
+    """Гість — звичайний стан, тож /me відповідає 200 і null, а не помилкою 401."""
+    response = client.get("/api/auth/me")
+    assert response.status_code == 200
+    assert response.json() is None

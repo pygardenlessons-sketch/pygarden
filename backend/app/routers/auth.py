@@ -10,7 +10,7 @@ from app.auth import (
     CurrentUser,
     DbSession,
     end_session,
-    get_current_user,
+    find_current_user,
     start_session,
 )
 from app.models import Student, Teacher
@@ -105,5 +105,6 @@ def logout(
 
 
 @router.get("/me")
-def me(current: Annotated[CurrentUser, Depends(get_current_user)]) -> Me:
-    return me_of(current.role, current.user)
+def me(current: Annotated[CurrentUser | None, Depends(find_current_user)]) -> Me | None:
+    """Хто зараз увійшов. Для гостя — null (це не помилка: гість теж грає)."""
+    return me_of(current.role, current.user) if current else None

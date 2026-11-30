@@ -1,6 +1,11 @@
 // Обгортка над Web Worker: запускає код і стежить за часом виконання.
+//
+// Python у браузері (Pyodide) важить понад 10 МБ, тому вантажимо його не одразу,
+// а лише коли гравець відкриває квести (QuestsView викликає python.warmUp()).
+// Поки він читає завдання, Python встигає завантажитись. У саду, кабінеті
+// вчителя й на сторінці входу Python не потрібен — і не завантажується.
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { RunResult, WorkerMessage } from "./types.ts";
 
 const TIMEOUT_MS = 5000;
@@ -9,21 +14,25 @@ export type PythonStatus = "loading" | "ready" | "error";
 
 class PythonRunner {
   #worker!: Worker;
-  #ready!: Promise<void>;
+  #ready: Promise<void> | null = null;
   #nextId = 1;
   #pending = new Map<number, (result: RunResult) => void>();
   #status: PythonStatus = "loading";
   #listeners = new Set<() => void>();
 
-  constructor() {
-    this.#start();
-    this.#ready.then(
-      () => this.#setStatus("ready"),
-      (error: unknown) => {
-        console.error(error);
-        this.#setStatus("error");
-      },
-    );
+  /** Почати завантаження Python, якщо ще не почали. Можна викликати скільки завгодно разів. */
+  warmUp(): Promise<void> {
+    if (!this.#ready) {
+      this.#start();
+      this.#ready!.then(
+        () => this.#setStatus("ready"),
+        (error: unknown) => {
+          console.error(error);
+          this.#setStatus("error");
+        },
+      );
+    }
+    return this.#ready!;
   }
 
   get status(): PythonStatus {
@@ -40,7 +49,7 @@ class PythonRunner {
    * (і завеликий час виконання) теж повертаються як результат.
    */
   async run(code: string): Promise<RunResult> {
-    await this.#ready;
+    await this.warmUp();
     const id = this.#nextId++;
 
     return new Promise((resolve) => {
@@ -88,9 +97,11 @@ class PythonRunner {
   }
 }
 
-// Один Python на всю гру: починає вантажитись одразу при відкритті сайту
+// Один Python на всю гру
 export const python = new PythonRunner();
 
+/** Стан Python для компонента. Заодно запускає завантаження, якщо його ще не було. */
 export function usePythonStatus(): PythonStatus {
+  useEffect(() => void python.warmUp(), []);
   return useSyncExternalStore(python.subscribe, () => python.status);
 }

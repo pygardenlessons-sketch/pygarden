@@ -39,12 +39,14 @@ async function signedIn(me: Me) {
 export async function initAccount(): Promise<void> {
   if (!API_ENABLED) return;
   try {
-    await signedIn(await api<Me>("GET", "/api/auth/me"));
+    // null — гість (ще не входив або вхід завершився)
+    const me = await api<Me | null>("GET", "/api/auth/me");
+    if (me) return await signedIn(me);
   } catch {
-    // 401 — не входив; інша помилка — сервер недоступний. В обох випадках граємо як гість.
-    switchToGuest();
-    set({ status: "guest" });
+    // Сервер недоступний — граємо як гість
   }
+  switchToGuest();
+  set({ status: "guest" });
 }
 
 export async function loginStudent(username: string, password: string) {

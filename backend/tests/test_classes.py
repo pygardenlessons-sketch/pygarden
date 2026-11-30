@@ -132,7 +132,7 @@ def test_teacher_resets_student_password(client: TestClient):
     # Учень увійшов на іншому пристрої
     student_device = TestClient(client.app)
     student_device.post("/api/auth/student/login", json={"username": "taras", "password": "sad123"})
-    assert student_device.get("/api/auth/me").status_code == 200
+    assert student_device.get("/api/auth/me").json() is not None
 
     response = client.post(
         f"/api/classes/{class_id}/students/{student_id}/password", json={"password": "kvit777"}
@@ -141,7 +141,7 @@ def test_teacher_resets_student_password(client: TestClient):
     assert response.json()["password"] == "kvit777"
 
     # Старий вхід скасовано, старий пароль не працює, новий — працює
-    assert student_device.get("/api/auth/me").status_code == 401
+    assert student_device.get("/api/auth/me").json() is None
     old = student_device.post(
         "/api/auth/student/login", json={"username": "taras", "password": "sad123"}
     )

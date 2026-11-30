@@ -60,21 +60,30 @@ def _not_logged_in() -> HTTPException:
     return HTTPException(status.HTTP_401_UNAUTHORIZED, "Потрібно увійти")
 
 
-def get_current_user(
+def find_current_user(
     db: DbSession,
     pygarden_session: Annotated[str | None, Cookie()] = None,
-) -> CurrentUser:
+) -> CurrentUser | None:
+    """Хто робить запит; None — гість (не входив або вхід уже недійсний)."""
     if not pygarden_session:
-        raise _not_logged_in()
+        return None
     session = db.get(AuthSession, token_hash(pygarden_session))
     if session is None or session.expires_at < utcnow():
-        raise _not_logged_in()
+        return None
 
     model = Teacher if session.role == "teacher" else Student
     user = db.get(model, session.user_id)
     if user is None:
-        raise _not_logged_in()
+        return None
     return CurrentUser(role=session.role, user=user)  # type: ignore[arg-type]
+
+
+def get_current_user(
+    current: Annotated[CurrentUser | None, Depends(find_current_user)],
+) -> CurrentUser:
+    if current is None:
+        raise _not_logged_in()
+    return current
 
 
 def require_teacher(current: Annotated[CurrentUser, Depends(get_current_user)]) -> Teacher:
