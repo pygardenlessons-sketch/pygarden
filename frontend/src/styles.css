@@ -617,6 +617,55 @@ body {
   margin: 0;
 }
 
+/* ---------- Привітання для новачків ---------- */
+
+.welcome {
+  position: relative;
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  background: var(--green-light);
+  border: 2px solid var(--green);
+  border-radius: var(--radius);
+  /* Сад не дає виділяти текст, а тут — звичайний текст, його можна виділити */
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.welcome h1 {
+  margin: 0 32px 8px 0;
+  font-size: 1.4rem;
+  color: var(--green-dark);
+}
+
+.welcome-lead {
+  margin: 0 0 12px;
+}
+
+.welcome-steps {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.welcome-steps span {
+  display: inline-block;
+  width: 1.6em;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.welcome-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
 /* ---------- Діалог ---------- */
 
 .dialog {

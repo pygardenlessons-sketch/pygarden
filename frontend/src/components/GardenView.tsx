@@ -4,14 +4,25 @@
 import { useEffect, useRef, useState } from "react";
 import { CHAPTERS, currentChapter, findChapter, isChapterOpen } from "../data/course.ts";
 import type { Chapter, GardenSpot } from "../data/types.ts";
+import { useAccount } from "../game/account.ts";
 import { starBalance, unlockSpot, useProgress, type Progress } from "../game/progress.ts";
+import { useWelcomeDismissed } from "../game/welcome.ts";
 import { UnlockDialog } from "./UnlockDialog.tsx";
+import { WelcomeBanner } from "./WelcomeBanner.tsx";
 
 export function GardenView({ zoneId }: { zoneId?: string }) {
   const progress = useProgress();
   const balance = starBalance(progress);
   const [selected, setSelected] = useState<GardenSpot | null>(null);
   const [justUnlocked, setJustUnlocked] = useState<string | null>(null);
+  const account = useAccount();
+  const welcomeDismissed = useWelcomeDismissed();
+
+  // Привітання — лише для новачків: ще нічого не пройшли й не закривали плашку.
+  // Вчителю воно ні до чого — він прийшов дивитися на клас.
+  const isNewPlayer = progress.completed.length === 0 && progress.unlocked.length === 0;
+  const isTeacher = account.status === "signed-in" && account.me.role === "teacher";
+  const showWelcome = isNewPlayer && !isTeacher && !welcomeDismissed;
 
   // Закрита або невідома зона — показуємо першу відкриту зону, яку ще не відновлено
   // (або зону поточного розділу, якщо все відновлено)
@@ -49,6 +60,8 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
 
   return (
     <main className="page garden-page">
+      {showWelcome && <WelcomeBanner />}
+
       <nav className="zone-tabs" aria-label="Зони саду" ref={tabsRef}>
         {CHAPTERS.map((c, i) =>
           isChapterOpen(c, progress.completed) ? (
