@@ -1,0 +1,6 @@
+# Caddy приймає запити на api.pygarden.com, сам налаштовує HTTPS
+# і пересилає їх у контейнер api.
+api.pygarden.com {
+	encode zstd gzip
+	reverse_proxy api:8000
+}

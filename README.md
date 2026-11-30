@@ -40,6 +40,9 @@ Cloudflare Workers Builds запускає `npx wrangler deploy`. Wrangler сп�
 git push → GitHub → Cloudflare Workers Builds → pygarden.com
 ```
 
+Бекенд працює на окремому сервері (VPS у Hetzner) за адресою `api.pygarden.com`:
+як він налаштований і як його оновити — у [deploy/README.md](deploy/README.md).
+
 ## Запуск бекенду через Docker
 
 Потрібен [Docker Desktop](https://www.docker.com/products/docker-desktop/).

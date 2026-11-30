@@ -1,0 +1,39 @@
+# Доповнення до docker-compose.yml для сервера (pygarden.com).
+# На сервері у файлі .env записано COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml,
+# тож звичайне `docker compose up -d` бере обидва файли. Див. deploy/README.md.
+
+services:
+  db:
+    environment:
+      # На сервері пароль бази обов'язковий — без нього контейнер не стартує
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задай POSTGRES_PASSWORD у .env}
+
+  api:
+    # Назовні API не відкриваємо: до нього звертається лише Caddy всередині Docker
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql://pygarden:${POSTGRES_PASSWORD}@db:5432/pygarden
+      PASSWORD_ENCRYPTION_KEY: ${PASSWORD_ENCRYPTION_KEY:?задай PASSWORD_ENCRYPTION_KEY у .env}
+      COOKIE_SECURE: "true"
+      ALLOWED_ORIGINS: https://pygarden.com,https://www.pygarden.com
+      # Довіряти заголовкам X-Forwarded-* від Caddy (справжня IP-адреса й https)
+      FORWARDED_ALLOW_IPS: "*"
+
+  caddy:
+    # Веб-сервер перед API: сам отримує й оновлює HTTPS-сертифікат Let's Encrypt
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy-data:
+  caddy-config:
