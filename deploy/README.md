@@ -94,7 +94,12 @@ ssh root@5.222.43.225 /opt/pygarden/deploy/update.sh
   - На сервері лише **публічний** ключ `/etc/pygarden/backup.pub` — ним можна
     зашифрувати, але не розшифрувати. **Приватний ключ** (`AGE-SECRET-KEY-1…`)
     зберігається в менеджері паролів — без нього копії з R2 не прочитати.
-  - Доступ до R2 — у `/etc/pygarden/r2.env` (не в Git).
+  - Доступ до R2 — у `/etc/pygarden/r2.env` (не в Git). Записати чи замінити:
+    `ssh -t root@5.222.43.225 /opt/pygarden/deploy/set-r2.sh`. Токен R2 — Account API
+    token з правами Object Read & Write лише на `pygarden-backups`, **без** обмеження
+    за IP (сервер ходить у R2 і через IPv6).
+  - Перевірити, що свіжу копію з R2 можна розшифрувати (попросить приватний ключ і
+    одразу його видалить): `ssh -t root@5.222.43.225 /opt/pygarden/deploy/verify-backup.sh`.
 - Можна ще й завантажити копію собі на комп'ютер:
 
 ```powershell
