@@ -1,10 +1,14 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.auth import DbSession
 from app.db import init_db
 from app.routers import auth, classes, password_reset, progress
 from app.settings import ALLOWED_ORIGINS, SITE_URL
@@ -41,5 +45,12 @@ def home() -> RedirectResponse:
 
 
 @app.get("/api/health")
-def health() -> dict:
+def health(db: DbSession, response: Response) -> dict[str, str]:
+    """Чи живий сервер і чи відповідає база. Сюди дивляться монітор і deploy/update.sh."""
+    try:
+        db.exec(text("SELECT 1"))  # type: ignore[call-overload]
+    except SQLAlchemyError:
+        logging.getLogger("pygarden").exception("Health check: база даних не відповідає")
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"status": "error", "database": "unavailable"}
     return {"status": "ok"}
