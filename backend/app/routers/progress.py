@@ -2,7 +2,8 @@
 
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
+from pydantic import ValidationError
 
 from app.auth import CurrentStudent, DbSession
 from app.models import Progress, utcnow
@@ -19,12 +20,38 @@ def get_progress(student: CurrentStudent, db: DbSession) -> ProgressData:
     return ProgressData.model_validate(json.loads(progress.data))
 
 
+def merge(saved: ProgressData, incoming: ProgressData) -> ProgressData:
+    """Об'єднати збережений прогрес із новим.
+
+    Прогрес у грі лише росте: пройдений квест не «скасовується», відновлена ділянка
+    не заростає знову. Тому нічого не викидаємо, а додаємо нове до збереженого.
+    Так стара вкладка (чи другий пристрій) не затре квести, пройдені деінде.
+    """
+
+    def union(first: list[str], second: list[str]) -> list[str]:
+        return list(dict.fromkeys([*first, *second]))  # без повторів, порядок зберігається
+
+    return ProgressData.model_construct(
+        completed=union(saved.completed, incoming.completed),
+        answers={**saved.answers, **incoming.answers},
+        unlocked=union(saved.unlocked, incoming.unlocked),
+    )
+
+
 @router.put("")
 def save_progress(data: ProgressData, student: CurrentStudent, db: DbSession) -> ProgressData:
+    """Зберегти прогрес (об'єднавши зі збереженим). Повертає те, що тепер на сервері."""
     progress = db.get(Progress, student.id) or Progress(student_id=student.id)  # type: ignore[arg-type]
-    progress.data = data.model_dump_json()
-    progress.stars = len(set(data.completed))
+    saved = ProgressData.model_validate(json.loads(progress.data or "{}"))
+    merged = merge(saved, data)
+    try:
+        ProgressData.model_validate(merged.model_dump())  # ті самі обмеження розміру
+    except ValidationError as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Прогрес завеликий") from error
+
+    progress.data = merged.model_dump_json()
+    progress.stars = len(merged.completed)
     progress.updated_at = utcnow()
     db.add(progress)
     db.commit()
-    return data
+    return merged

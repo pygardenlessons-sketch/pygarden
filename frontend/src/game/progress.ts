@@ -10,6 +10,7 @@
 import { useSyncExternalStore } from "react";
 import { api } from "../api/client.ts";
 import { ALL_SPOTS } from "../data/course.ts";
+import { onOtherTabs, tellOtherTabs } from "./tabs.ts";
 
 export type Progress = {
   /** id пройдених квестів */
@@ -95,8 +96,12 @@ async function save(keepalive = false) {
   saving = true;
   dirty = false;
   try {
-    await api("PUT", "/api/progress", state, { keepalive });
+    // Сервер об'єднує наш прогрес зі збереженим і повертає результат — у ньому можуть
+    // бути квести, пройдені в іншій вкладці чи на іншому пристрої
+    const merged = await api<Progress>("PUT", "/api/progress", state, { keepalive });
+    if (!dirty && mode === "student") state = merged;
     setSyncStatus(dirty ? "saving" : "saved");
+    tellOtherTabs("progress-saved");
   } catch {
     dirty = true;
     setSyncStatus("error");
@@ -111,6 +116,35 @@ async function save(keepalive = false) {
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => {
     if (dirty) void save(true);
+  });
+}
+
+// ---------- Кілька вкладок ----------
+
+/**
+ * Учень: взяти найсвіжіший прогрес із сервера — наприклад, коли повертаємось у
+ * вкладку, а тим часом квести проходили в іншій вкладці чи на іншому пристрої.
+ * Якщо в цій вкладці є незбережені зміни — не чіпаємо: спершу їх треба зберегти.
+ */
+export async function refreshFromServer(): Promise<void> {
+  if (mode !== "student" || dirty || saving) return;
+  const server = await api<Progress>("GET", "/api/progress");
+  if (mode !== "student" || dirty || saving) return; // поки чекали, щось змінилось
+  state = server;
+  notify();
+}
+
+if (typeof window !== "undefined") {
+  // Інша вкладка зберегла прогрес учня — підтягуємо його, щоб не затерти старою версією
+  onOtherTabs((message) => {
+    if (message === "progress-saved") void refreshFromServer().catch(() => {});
+  });
+  // Гість: прогрес у localStorage спільний для всіх вкладок — показуємо свіжий
+  window.addEventListener("storage", (event) => {
+    if (event.key === GUEST_KEY && mode === "guest") {
+      state = loadGuest();
+      notify();
+    }
   });
 }
 

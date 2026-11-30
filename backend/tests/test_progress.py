@@ -49,3 +49,20 @@ def test_progress_size_is_limited(client: TestClient):
     login_as_student(client)
     huge = {"completed": [f"q{i}" for i in range(2000)], "answers": {}, "unlocked": []}
     assert client.put("/api/progress", json=huge).status_code == 422
+
+
+def test_old_tab_does_not_erase_progress_from_another_tab(client: TestClient):
+    """Дві вкладки: друга (стара) зберігає свою версію — квести з першої не губляться."""
+    student = login_as_student(client)
+    first_tab = {"completed": ["q1", "q2"], "answers": {"q1": "a", "q2": "b"}, "unlocked": ["s1"]}
+    old_tab = {"completed": ["q1", "q3"], "answers": {"q3": "c"}, "unlocked": []}
+
+    student.put("/api/progress", json=first_tab)
+    saved = student.put("/api/progress", json=old_tab).json()
+
+    assert saved == {
+        "completed": ["q1", "q2", "q3"],
+        "answers": {"q1": "a", "q2": "b", "q3": "c"},
+        "unlocked": ["s1"],
+    }
+    assert student.get("/api/progress").json() == saved
