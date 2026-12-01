@@ -228,14 +228,29 @@ def save_tiles(world: Image.Image, level: str, scale: float) -> dict:
     return {"scale": scale, "columns": columns, "rows": rows}
 
 
-def save_objects() -> None:
+def save_objects() -> list[str]:
+    """Малюнки об'єктів (art/objects/<id ділянки>.png або .webp) — обрізані й зменшені для гри.
+
+    Повертає id ділянок, для яких малюнок є; решта ділянок у грі поки з емодзі.
+    """
     folder = PUBLIC_DIR / "objects"
     folder.mkdir(parents=True, exist_ok=True)
-    for path in sorted(OBJECTS_DIR.glob("*.webp")):
-        image = Image.open(path).convert("RGBA")
+    for old in folder.glob("*.webp"):
+        old.unlink()
+    names = []
+    for path in sorted([*OBJECTS_DIR.glob("*.png"), *OBJECTS_DIR.glob("*.webp")]):
+        pixels = np.array(Image.open(path).convert("RGBA"))
+        # Генератор лишає навколо об'єкта ледь видимий серпанок — прибираємо його,
+        # інакше обрізка бере майже весь кадр і об'єкт на ділянці виходить дрібним.
+        alpha = pixels[..., 3]
+        alpha[alpha < 48] = 0
+        image = Image.fromarray(pixels)
         image = image.crop(image.getbbox())
         image.thumbnail((512, 512), Image.LANCZOS)
-        image.save(folder / path.name, quality=88, method=6)
+        image.save(folder / f"{path.stem}.webp", quality=88, method=6)
+        if not path.stem.startswith("overgrown-"):
+            names.append(path.stem)
+    return names
 
 
 def main() -> None:
@@ -279,7 +294,7 @@ def main() -> None:
     }
     preview = world.resize((world.width // 8, world.height // 8), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
     preview.save(PUBLIC_DIR / "preview.webp", quality=70, method=6)
-    save_objects()
+    objects = save_objects()
 
     data = {
         "width": world.width,
@@ -288,6 +303,7 @@ def main() -> None:
         "zoneHeight": ZONE_H,
         "tile": TILE,
         "levels": levels,
+        "objects": objects,
         "zones": layout_zones,
     }
     LAYOUT_TS.write_text(

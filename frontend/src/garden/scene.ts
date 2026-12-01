@@ -38,10 +38,11 @@ const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", s
 const asset = (path: string) => `${import.meta.env.BASE_URL}garden/${path}`;
 
 /** Відновлені ділянки, для яких уже є намальований об'єкт (решта — емодзі). */
-const PLANT_ART: Record<string, string> = {
-  "beds-roses": "rose-bush",
-};
+const PLANT_ART = new Set<string>(MAP.objects);
 const OVERGROWN = ["overgrown-1", "overgrown-2"];
+
+const loadObject = (name: string) =>
+  Assets.load<Texture>({ src: asset(`objects/${name}.webp`), data: { autoGenerateMipmaps: true } });
 
 /** Зони, з яких хмари вже розійшлися на очах у гравця. */
 const REVEALED_KEY = "pygarden-revealed-zones";
@@ -271,12 +272,10 @@ export class GardenScene {
       autoDensity: true,
     });
     host.appendChild(app.canvas);
-    // Малюнки рослин і заростей маленькі — чекаємо їх, щоб ділянки не з'являлись порожніми
-    await Promise.all(
-      [...OVERGROWN, ...Object.values(PLANT_ART)].map((name) =>
-        Assets.load<Texture>({ src: asset(`objects/${name}.webp`), data: { autoGenerateMipmaps: true } }),
-      ),
-    );
+    // Чекаємо лише зарості й уже відновлені ділянки, щоб вони не з'являлись порожніми;
+    // решту об'єктів відкритих зон довантажує addSpot у фоні
+    const ready = options.unlocked.filter((id) => PLANT_ART.has(id));
+    await Promise.all([...OVERGROWN, ...ready].map(loadObject));
     const scene = new GardenScene(app, options);
     scene.build();
     return scene;
@@ -606,12 +605,18 @@ export class GardenScene {
     plantHolder.zIndex = baseY;
     const plantSway = new Container();
     plantHolder.addChild(plantSway);
-    const art = PLANT_ART[spot.id];
-    if (art) {
-      const sprite = this.object(art);
+    if (PLANT_ART.has(spot.id) && open) {
+      const sprite = new Sprite();
       sprite.anchor.set(0.5, 0.9);
-      sprite.scale.set((w * (big ? 0.95 : 0.8)) / sprite.texture.width);
       plantSway.addChild(sprite);
+      void loadObject(spot.id).then((texture) => {
+        if (sprite.destroyed) return;
+        sprite.texture = texture;
+        // По ширині ділянки, але високі (ліхтар, змій) не вище ~1.7 висоти ділянки
+        sprite.scale.set(
+          Math.min((w * (big ? 0.95 : 0.8)) / texture.width, (h * (big ? 1.9 : 1.7)) / texture.height),
+        );
+      }, () => plantSway.addChild(this.emoji(spot.emoji, Math.round(w * (big ? 0.55 : 0.45)), 0.92)));
     } else {
       plantSway.addChild(this.emoji(spot.emoji, Math.round(w * (big ? 0.55 : 0.45)), 0.92));
     }
