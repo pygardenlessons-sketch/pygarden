@@ -624,9 +624,10 @@ export class GardenScene {
     plantHolder.addChildAt(shadow, 0);
     this.plants.addChild(plantHolder);
 
-    // Цінник і підпис — під ділянкою
+    // Цінник — посеред заростей самої ділянки (під нею він налізав би на рослину
+    // сусідньої ділянки нижче), підпис відновленої рослини — під ділянкою
     const badge = this.pill("", 0x1e2a23, 0xffffff);
-    badge.position.set(x, bottom + 24);
+    badge.position.set(x, y - h * 0.15);
     const label = this.pill(spot.name, 0xffffff, 0x1f5132);
     label.position.set(x, bottom + 24);
     this.ui.addChild(badge, label);
@@ -703,7 +704,7 @@ export class GardenScene {
     view.badge.visible = !view.unlocked && open;
     view.plantHolder.visible = view.unlocked;
     view.plantHolder.scale.set(1);
-    view.label.visible = view.unlocked;
+    view.label.visible = view.unlocked && open; // над туманом закритої зони — без підписів
     view.label.scale.set(1);
   }
 
