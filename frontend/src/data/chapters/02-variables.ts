@@ -9,7 +9,6 @@ export const chapterVariables: Chapter = {
   zone: {
     name: "Клумби",
     emoji: "🌷",
-    layout: "flowerbeds",
     spots: [
       { id: "beds-roses", name: "Троянди", emoji: "🌹", cost: 1, x: 20, y: 22 },
       { id: "beds-beehive", name: "Вулик", emoji: "🐝", cost: 1, x: 50, y: 18 },

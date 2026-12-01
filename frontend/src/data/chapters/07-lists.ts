@@ -9,7 +9,6 @@ export const chapterLists: Chapter = {
   zone: {
     name: "Комора",
     emoji: "🧺",
-    layout: "pantry",
     spots: [
       { id: "pantry-baskets", name: "Кошики", emoji: "🧺", cost: 1, x: 16, y: 32 },
       { id: "pantry-honey", name: "Мед", emoji: "🍯", cost: 1, x: 39, y: 32 },

@@ -9,7 +9,6 @@ export const chapterFunctions: Chapter = {
   zone: {
     name: "Майстерня",
     emoji: "🔨",
-    layout: "workshop",
     spots: [
       { id: "ws-hammer", name: "Молоток", emoji: "🔨", cost: 1, x: 18, y: 26 },
       { id: "ws-saw", name: "Пилка", emoji: "🪚", cost: 1, x: 50, y: 20 },

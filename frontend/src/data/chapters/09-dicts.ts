@@ -9,7 +9,6 @@ export const chapterDicts: Chapter = {
   zone: {
     name: "Сад трав",
     emoji: "🌿",
-    layout: "herbs",
     spots: [
       { id: "herb-mint", name: "М'ята", emoji: "🌿", cost: 1, x: 20, y: 24 },
       { id: "herb-balm", name: "Меліса", emoji: "🍃", cost: 1, x: 50, y: 18 },

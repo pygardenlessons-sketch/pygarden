@@ -10,7 +10,6 @@ export const chapterErrors: Chapter = {
   zone: {
     name: "Пасіка",
     emoji: "🐝",
-    layout: "apiary",
     spots: [
       { id: "api-hive", name: "Вулик", emoji: "🛖", cost: 2, x: 50, y: 40 },
       { id: "api-bees", name: "Рій", emoji: "🐝", cost: 1, x: 22, y: 24 },

@@ -13,7 +13,6 @@ export const chapterPrint: Chapter = {
   zone: {
     name: "Хвіртка",
     emoji: "🚪",
-    layout: "gate",
     spots: [
       { id: "gate-sign", name: "Табличка", emoji: "🪧", cost: 1, x: 28, y: 42 },
       { id: "gate-lantern", name: "Ліхтар", emoji: "🏮", cost: 1, x: 72, y: 42 },

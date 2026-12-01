@@ -316,13 +316,6 @@ body {
   color: white;
 }
 
-.zone-tab--locked {
-  border-style: dashed;
-  border-color: #b9c2bc;
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
 /* ---------- Сад: карта на весь екран ---------- */
 
 /* Карта займає весь екран під шапкою (усю область під нею, якою б високою не була шапка) */

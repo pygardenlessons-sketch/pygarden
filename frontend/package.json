@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
+    "export-ids": "node scripts/export-course-ids.ts",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -10,7 +10,6 @@ export const chapterProject: Chapter = {
   zone: {
     name: "Будиночок садівника",
     emoji: "🏠",
-    layout: "lawn",
     spots: [
       { id: "home-house", name: "Будиночок", emoji: "🏠", cost: 2, x: 50, y: 30 },
       { id: "home-dog", name: "Песик", emoji: "🐕", cost: 1, x: 20, y: 56 },

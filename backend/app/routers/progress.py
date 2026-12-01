@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import ValidationError
 
 from app.auth import CurrentStudent, DbSession
+from app.course import clean_progress
 from app.models import Progress, utcnow
 from app.schemas import ProgressData
 
@@ -31,11 +32,14 @@ def merge(saved: ProgressData, incoming: ProgressData) -> ProgressData:
     def union(first: list[str], second: list[str]) -> list[str]:
         return list(dict.fromkeys([*first, *second]))  # без повторів, порядок зберігається
 
-    return ProgressData.model_construct(
-        completed=union(saved.completed, incoming.completed),
-        answers={**saved.answers, **incoming.answers},
-        unlocked=union(saved.unlocked, incoming.unlocked),
+    # Квести й ділянки, яких у грі немає (або ділянки без зірочок на них), відкидаємо:
+    # інакше одним запитом можна «заробити» скільки завгодно зірочок
+    completed, answers, unlocked = clean_progress(
+        union(saved.completed, incoming.completed),
+        {**saved.answers, **incoming.answers},
+        union(saved.unlocked, incoming.unlocked),
     )
+    return ProgressData.model_construct(completed=completed, answers=answers, unlocked=unlocked)
 
 
 @router.put("")

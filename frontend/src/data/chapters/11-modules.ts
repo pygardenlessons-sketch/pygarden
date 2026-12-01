@@ -11,7 +11,6 @@ export const chapterModules: Chapter = {
   zone: {
     name: "Фруктовий сад",
     emoji: "🍎",
-    layout: "orchard",
     spots: [
       { id: "orch-apple", name: "Яблуня", emoji: "🍎", cost: 1, x: 20, y: 24 },
       { id: "orch-pear", name: "Груша", emoji: "🍐", cost: 1, x: 50, y: 20 },

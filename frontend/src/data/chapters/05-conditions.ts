@@ -9,7 +9,6 @@ export const chapterConditions: Chapter = {
   zone: {
     name: "Теплиця",
     emoji: "🌡️",
-    layout: "greenhouse",
     spots: [
       { id: "gh-thermometer", name: "Термометр", emoji: "🌡️", cost: 1, x: 16, y: 30 },
       { id: "gh-seedlings", name: "Розсада", emoji: "🌱", cost: 1, x: 39, y: 30 },

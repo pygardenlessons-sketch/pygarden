@@ -94,7 +94,8 @@ export type GardenSpot = {
   name: string;
   emoji: string;
   cost: number;
-  /** Положення центру ділянки на карті у відсотках. */
+  /** Де приблизно ділянка на малюнку зони (у відсотках): за цим art/build_map.py
+   *  знаходить її на малюнку, а гра ставить її сюди, якщо на карті її не знайшлося. */
   x: number;
   y: number;
 };
@@ -102,20 +103,6 @@ export type GardenSpot = {
 export type Zone = {
   name: string;
   emoji: string;
-  /** Тип місцевості зони — знадобиться, коли кожна зона отримає власні малюнки. */
-  layout:
-    | "gate"
-    | "flowerbeds"
-    | "vegetables"
-    | "gazebo"
-    | "greenhouse"
-    | "pond"
-    | "pantry"
-    | "workshop"
-    | "herbs"
-    | "apiary"
-    | "orchard"
-    | "lawn";
   spots: GardenSpot[];
 };
 

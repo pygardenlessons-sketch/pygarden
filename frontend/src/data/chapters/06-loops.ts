@@ -14,7 +14,6 @@ export const chapterLoops: Chapter = {
   zone: {
     name: "Ставок",
     emoji: "🦆",
-    layout: "pond",
     spots: [
       { id: "pond-lilies", name: "Лілії", emoji: "🪷", cost: 1, x: 50, y: 28 },
       { id: "pond-ducks", name: "Качки", emoji: "🦆", cost: 2, x: 38, y: 50 },
