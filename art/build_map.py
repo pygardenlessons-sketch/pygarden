@@ -148,9 +148,13 @@ INNER = {
 # Будиночки під самим верхнім краєм зони: м'який край стер би їм дах. У цих рамках
 # (x0, y0, x1, y1 на картинці зони) зона не тане й лягає поверх сусідньої згори.
 SOLID = {
+    "01-gate": [(470, 0, 1060, 330)],
     "07-pantry": [(440, 0, 1080, 400)],
     "08-workshop": [(740, 0, 1460, 420)],
 }
+# Скільки пікселів зверху рамки розчиняти. Дахи Комори й Майстерні обрізані краєм
+# малюнка — їм довше; арка Хвіртки вміщається цілою — їй ледь-ледь, щоб не було шва.
+SOLID_TOP_FADE = {"01-gate": 14}
 
 
 def zone_mask(name: str) -> Image.Image:
@@ -163,8 +167,8 @@ def zone_mask(name: str) -> Image.Image:
     for x0, y0, x1, y1 in boxes:
         draw.rounded_rectangle((x0, y0 - 100, x1, y1), radius=60, fill=255)
     solid = np.asarray(solid.filter(ImageFilter.GaussianBlur(24))).astype(np.float32)
-    # Малюнок обрізає дах своїм верхнім краєм — верхівку розчиняємо, щоб не було рівної лінії
-    top = np.clip((np.arange(ZONE_H, dtype=np.float32) - 6) / 70, 0, 1)
+    # Верхній край малюнка розчиняємо, щоб не було рівної лінії
+    top = np.clip(np.arange(ZONE_H, dtype=np.float32) / SOLID_TOP_FADE.get(name, 70), 0, 1)
     top = top * top * (3 - 2 * top)
     solid *= top[:, None]
     return Image.fromarray(np.maximum(np.asarray(mask), solid).astype(np.uint8))
