@@ -16,7 +16,8 @@ logger = logging.getLogger("pygarden.mail")
 RESEND_URL = "https://api.resend.com/emails"
 
 
-def send_email(to: str, subject: str, text: str) -> None:
+def send_email(to: str, subject: str, text: str, reply_to: str | None = None) -> None:
+    """Надіслати лист. reply_to — кому піде відповідь, якщо натиснути «Відповісти»."""
     if not settings.RESEND_API_KEY:
         logger.warning(
             "RESEND_API_KEY не задано — лист не надіслано.\nКому: %s\nТема: %s\n\n%s",
@@ -26,9 +27,10 @@ def send_email(to: str, subject: str, text: str) -> None:
         )
         return
 
-    body = json.dumps(
-        {"from": settings.MAIL_FROM, "to": [to], "subject": subject, "text": text}
-    ).encode()
+    letter = {"from": settings.MAIL_FROM, "to": [to], "subject": subject, "text": text}
+    if reply_to:
+        letter["reply_to"] = reply_to
+    body = json.dumps(letter).encode()
     request = urllib.request.Request(
         RESEND_URL,
         data=body,

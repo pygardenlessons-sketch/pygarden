@@ -84,7 +84,65 @@ function Classes({ selectedId }: { selectedId?: number }) {
           }}
         />
       )}
+
+      <FeedbackForm />
     </main>
+  );
+}
+
+/** «Написати нам»: питання чи повідомлення авторам — прийде їм на пошту. */
+function FeedbackForm() {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api<{ detail: string }>("POST", "/api/feedback", { text });
+      setText("");
+      setSent(result.detail);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Не вдалося надіслати. Спробуй ще раз.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card feedback-card">
+      <form className="form" onSubmit={onSubmit}>
+        <h2>✉️ Написати нам</h2>
+        <p className="muted">
+          Питання, ідея чи помилка в завданні — пиши, відповімо на твою пошту.
+        </p>
+        <label>
+          Повідомлення
+          <textarea
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSent(null);
+            }}
+            rows={4}
+            maxLength={5000}
+            required
+          />
+        </label>
+        {error && <p className="form-error">{error}</p>}
+        {sent && (
+          <p className="form-success" role="status">
+            {sent}
+          </p>
+        )}
+        <button type="submit" className="button" disabled={busy || !text.trim()}>
+          {busy ? "Надсилаємо…" : "Надіслати"}
+        </button>
+      </form>
+    </section>
   );
 }
 

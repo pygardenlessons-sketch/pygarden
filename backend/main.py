@@ -10,7 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.auth import DbSession
 from app.db import init_db
-from app.routers import auth, classes, password_reset, progress
+from app.routers import auth, classes, feedback, password_reset, progress
 from app.settings import ALLOWED_ORIGINS, SITE_URL
 
 
@@ -36,6 +36,7 @@ app.include_router(auth.router)
 app.include_router(password_reset.router)
 app.include_router(progress.router)
 app.include_router(classes.router)
+app.include_router(feedback.router)
 
 
 @app.get("/", include_in_schema=False)

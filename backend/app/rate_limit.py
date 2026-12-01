@@ -82,6 +82,11 @@ reset_requests_per_ip_daily = RateLimiter(limit=10, window=DAY)
 reset_requests_per_email = RateLimiter(limit=3, window=60 * MINUTE)
 reset_requests_per_email_daily = RateLimiter(limit=5, window=DAY)
 reset_emails_total_daily = RateLimiter(limit=50, window=DAY)
+# Повідомлення вчителів авторам: одному вчителю — 5 на годину і 20 на добу,
+# усім разом — 30 на добу (разом із 50 листами «Забули пароль?» — у межах 100 від Resend)
+messages_per_teacher = RateLimiter(limit=5, window=60 * MINUTE)
+messages_per_teacher_daily = RateLimiter(limit=20, window=DAY)
+messages_total_daily = RateLimiter(limit=30, window=DAY)
 # Невдалі спроби з неправильним посиланням відновлення
 failed_resets = RateLimiter(limit=10, window=15 * MINUTE)
 
@@ -95,6 +100,9 @@ ALL_LIMITERS = (
     reset_requests_per_email_daily,
     reset_emails_total_daily,
     failed_resets,
+    messages_per_teacher,
+    messages_per_teacher_daily,
+    messages_total_daily,
 )
 
 

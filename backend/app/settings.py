@@ -23,3 +23,6 @@ SITE_URL = os.getenv("SITE_URL", "https://pygarden.com")
 # Без ключа листи не надсилаються, а виводяться в лог сервера — зручно локально й у тестах.
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 MAIL_FROM = os.getenv("MAIL_FROM", "PyGarden <noreply@pygarden.com>")
+
+# Куди приходять повідомлення вчителів із кабінету (кнопка «Написати нам»)
+FEEDBACK_TO = os.getenv("FEEDBACK_TO", "pygardenlessons@gmail.com")

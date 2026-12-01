@@ -1031,6 +1031,7 @@ body {
 }
 
 .form input,
+.form textarea,
 .inline-form input,
 .student-form input {
   padding: 10px 12px;
@@ -1043,6 +1044,7 @@ body {
 }
 
 .form input:focus,
+.form textarea:focus,
 .inline-form input:focus,
 .student-form input:focus {
   outline: none;
@@ -1055,6 +1057,36 @@ body {
   border-radius: 8px;
   background: var(--red-light);
   color: var(--red);
+}
+
+.form-success {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--green-light);
+  color: var(--green-dark);
+}
+
+.form textarea {
+  resize: vertical;
+}
+
+.feedback-card {
+  margin-top: 40px;
+}
+
+.feedback-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--green-dark);
+}
+
+.feedback-card .form > .muted {
+  text-align: left;
+}
+
+.feedback-card .button {
+  align-self: flex-start;
 }
 
 .form-switch {

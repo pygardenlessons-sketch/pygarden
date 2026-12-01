@@ -56,6 +56,12 @@ class ResetPassword(BaseModel):
     password: TeacherPassword
 
 
+class TeacherMessage(BaseModel):
+    """Повідомлення вчителя авторам PyGarden."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
 class StudentLogin(BaseModel):
     username: Username
     password: str
