@@ -361,25 +361,6 @@ body {
   font-weight: 700;
 }
 
-.pixi-garden-zoom {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.pixi-garden-zoom .icon-button {
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  border-radius: 50%;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-}
-
 /* Зірочка, що летить по екрану (див. garden/flying-stars.ts) */
 .flying-star {
   position: fixed;

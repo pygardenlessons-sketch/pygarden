@@ -1,43 +1,66 @@
-// Карта саду на PixiJS (WebGL): усі зони на одній великій карті, яку гравець
-// тягне мишкою чи пальцем і наближає коліщатком або щипком.
+// Карта саду на PixiJS (WebGL): уся намальована карта саду, яку гравець тягне
+// мишкою чи пальцем і наближає коліщатком або щипком.
 //
-// Прототип: малюнки поки — емодзі та прості фігури. Коли з'являться справжні
-// малюнки, міняємо лише emojiTexture() і drawGround() — анімації лишаються.
-//
-// Розкладка: 12 зон-галявин сіткою 4 × 3, між ними живопліт. Доріжка йде через
-// центри зон «змійкою» в порядку розділів курсу.
+// Карта — це 12 намальованих зон, які скрипт art/build_map.py зібрав в одну
+// картинку й порізав на плитки (дві якості: для телефона й великого екрана).
+// Він же знайшов на малюнках ділянки й записав їхні місця в map-layout.ts.
 //
 // Шари світу (знизу вгору):
-//   ground  — ліс, трава, доріжка, грядки й зарості
-//   washes  — сіра «вуаль» над кожною зоною: що більше відновлено, то вона прозоріша
-//   plants  — відновлені рослини (завжди яскраві)
+//   ground  — прев'ю карти, плитки й зарості на ділянках
+//   plants  — відновлені рослини
 //   fx      — частинки й метелики
-//   fog     — туман над закритими зонами
+//   shadows — тіні від хмар, що пропливають над садом
+//   cover   — пухкі хмари над закритими зонами
 //   ui      — таблички, підписи, цінники й області дотику
-//   clouds  — тіні від хмар
 
 import {
-  Circle,
   Application,
+  Assets,
   Container,
+  Ellipse,
   Graphics,
   Rectangle,
   Sprite,
   Text,
+  Texture,
   type FederatedPointerEvent,
-  type Texture,
 } from "pixi.js";
 import type { GardenSpot } from "../data/types.ts";
+import { MAP } from "./map-layout.ts";
 import { Tweens, ease, lerp } from "./tween.ts";
 
-/** Розмір однієї зони, проміжок між зонами й поле лісу довкола карти. */
-const ZONE_W = 1000;
-const ZONE_H = 750;
-const GAP = 170;
-const MARGIN = 320;
-const COLUMNS = 4;
+const ZONE_W = MAP.zoneWidth;
+const ZONE_H = MAP.zoneHeight;
 
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+
+/** Де лежать малюнки карти (frontend/public/garden). */
+const asset = (path: string) => `${import.meta.env.BASE_URL}garden/${path}`;
+
+/** Відновлені ділянки, для яких уже є намальований об'єкт (решта — емодзі). */
+const PLANT_ART: Record<string, string> = {
+  "beds-roses": "rose-bush",
+};
+const OVERGROWN = ["overgrown-1", "overgrown-2"];
+
+/** Зони, з яких хмари вже розійшлися на очах у гравця. */
+const REVEALED_KEY = "pygarden-revealed-zones";
+
+function loadRevealed(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(REVEALED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveRevealed(ids: Set<string>) {
+  try {
+    localStorage.setItem(REVEALED_KEY, JSON.stringify([...ids]));
+  } catch {
+    // Немає сховища (приватний режим) — хмари просто розійдуться ще раз
+  }
+}
 
 export type ZoneInfo = {
   id: string;
@@ -69,9 +92,16 @@ type ZoneView = {
   info: ZoneInfo;
   x: number;
   y: number;
-  wash: Graphics;
-  share: number;
+  plots: Record<string, readonly number[]>;
+  cover: CloudCover | null;
   spots: SpotView[];
+};
+
+type CloudCover = {
+  view: Container;
+  veil: Sprite;
+  puffs: { sprite: Sprite; x: number; y: number; phase: number; scale: number }[];
+  sign: Container;
 };
 
 type SpotView = {
@@ -117,7 +147,9 @@ type Butterfly = {
   phase: number;
 };
 
-/** Однакові «випадкові» числа щоразу — карта не перемальовується по-іншому. */
+type Tile = { sprite: Sprite | null; url: string; level: "low" | "high"; seen: number };
+
+/** Однакові «випадкові» числа щоразу — хмари лежать так само. */
 function seeded(seed: number) {
   return () => {
     seed |= 0;
@@ -130,12 +162,64 @@ function seeded(seed: number) {
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
-/** Де на карті зона з порядковим номером index (0…): «змійка» по рядках. */
-function zoneOrigin(index: number) {
-  const row = Math.floor(index / COLUMNS);
-  const inRow = index % COLUMNS;
-  const column = row % 2 === 0 ? inRow : COLUMNS - 1 - inRow;
-  return { x: MARGIN + column * (ZONE_W + GAP), y: MARGIN + row * (ZONE_H + GAP) };
+/**
+ * Пухка хмара, як намальована: спершу суцільний силует із кругів, потім
+ * світло зверху й блакитна тінь знизу, і все трохи розмите — без кілець.
+ */
+function cloudTexture(): Texture {
+  const W = 640;
+  const H = 400;
+  const random = seeded(5);
+  // Клуби: великі посередині, менші по краях, нижній край пласкіший
+  const puffs: [number, number, number][] = [
+    [320, 220, 130], [200, 245, 100], [445, 240, 105], [255, 160, 95], [385, 150, 100],
+    [110, 275, 70], [535, 275, 72], [320, 120, 70],
+  ];
+  for (let i = 0; i < 10; i++) {
+    const a = random() * Math.PI;
+    puffs.push([320 + Math.cos(a) * 200 * random(), 230 - Math.sin(a) * 90, 40 + random() * 40]);
+  }
+  const shape = document.createElement("canvas");
+  shape.width = W;
+  shape.height = H;
+  const s = shape.getContext("2d")!;
+  s.fillStyle = "#fff";
+  for (const [x, y, r] of puffs) {
+    s.beginPath();
+    s.arc(x, Math.min(y, 300 - r * 0.35), r, 0, Math.PI * 2);
+    s.fill();
+  }
+  // Світло й тінь лише всередині силуету
+  s.globalCompositeOperation = "source-atop";
+  const light = s.createLinearGradient(0, 40, 0, 340);
+  light.addColorStop(0, "#ffffff");
+  light.addColorStop(0.6, "#f7f9fd");
+  light.addColorStop(0.85, "#e3e9f5");
+  light.addColorStop(1, "#cdd7ec");
+  s.fillStyle = light;
+  s.fillRect(0, 0, W, H);
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const g = canvas.getContext("2d")!;
+  g.filter = "blur(9px)";
+  g.drawImage(shape, 0, 0);
+  return Texture.from(canvas);
+}
+
+/** Біла імла з м'якими краями — під хмарами, щоб зону було ледь видно. */
+function veilTexture(): Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const g = canvas.getContext("2d")!;
+  const glow = g.createRadialGradient(128, 128, 30, 128, 128, 128);
+  glow.addColorStop(0, "rgba(240, 244, 252, 1)");
+  glow.addColorStop(0.65, "rgba(236, 241, 250, 0.9)");
+  glow.addColorStop(1, "rgba(236, 241, 250, 0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 256, 256);
+  return Texture.from(canvas);
 }
 
 export class GardenScene {
@@ -143,25 +227,29 @@ export class GardenScene {
   private tweens: Tweens;
   private world = new Container();
   private ground = new Container();
-  private washes = new Container();
+  private tilesLow = new Container();
+  private tilesHigh = new Container();
+  private overgrowth = new Container();
   private plants = new Container();
   private fx = new Container();
-  private fog = new Container();
+  private cover = new Container();
   private ui = new Container();
-  private clouds = new Container();
+  private shadows = new Container();
   private zones: ZoneView[] = [];
   private spots = new Map<string, SpotView>();
   private particles = new Set<Particle>();
   private butterflies: Butterfly[] = [];
   private textures = new Map<string, Texture>();
-  private worldW: number;
-  private worldH: number;
+  private tiles = new Map<string, Tile>();
+  private worldW = MAP.width;
+  private worldH = MAP.height;
   private time = 0;
   private pointers = new Map<number, { x: number; y: number }>();
   private dragDistance = 0;
   private velocity = { x: 0, y: 0 };
   private lastMove = 0;
   private focusedId = "";
+  private revealed = loadRevealed();
   private reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private labelFont = getComputedStyle(document.body).fontFamily;
   private destroyed = false;
@@ -171,21 +259,24 @@ export class GardenScene {
     this.app = app;
     this.options = options;
     this.tweens = new Tweens(app.ticker);
-    const rows = Math.ceil(options.zones.length / COLUMNS);
-    this.worldW = MARGIN * 2 + COLUMNS * ZONE_W + (COLUMNS - 1) * GAP;
-    this.worldH = MARGIN * 2 + rows * ZONE_H + (rows - 1) * GAP;
   }
 
   static async create(host: HTMLElement, options: SceneOptions): Promise<GardenScene> {
     const app = new Application();
     await app.init({
       resizeTo: host,
-      background: 0x3f6e3a,
+      background: 0x4d7a34, // як кущі на краю карти
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, 2),
       autoDensity: true,
     });
     host.appendChild(app.canvas);
+    // Малюнки рослин і заростей маленькі — чекаємо їх, щоб ділянки не з'являлись порожніми
+    await Promise.all(
+      [...OVERGROWN, ...Object.values(PLANT_ART)].map((name) =>
+        Assets.load<Texture>({ src: asset(`objects/${name}.webp`), data: { autoGenerateMipmaps: true } }),
+      ),
+    );
     const scene = new GardenScene(app, options);
     scene.build();
     return scene;
@@ -196,37 +287,35 @@ export class GardenScene {
   private build() {
     const { app } = this;
     this.plants.sortableChildren = true;
-    this.world.addChild(
-      this.ground,
-      this.washes,
-      this.plants,
-      this.fx,
-      this.fog,
-      this.ui,
-      this.clouds,
-    );
+    this.ground.addChild(this.tilesLow, this.tilesHigh, this.overgrowth);
+    this.world.addChild(this.ground, this.plants, this.fx, this.shadows, this.cover, this.ui);
     app.stage.addChild(this.world);
+    void this.loadPreview();
+
+    // Перша зона відкрита одразу — хмари над нею не потрібні
+    const first = this.options.zones[0];
+    if (first) this.revealed.add(first.id);
 
     this.options.zones.forEach((info, index) => {
-      const origin = zoneOrigin(index);
-      const wash = new Graphics()
-        .roundRect(origin.x - 30, origin.y - 30, ZONE_W + 60, ZONE_H + 60, 120)
-        .fill(0x8d9688);
-      this.washes.addChild(wash);
-      this.zones.push({ info, ...origin, wash, share: 0, spots: [] });
+      const layout = MAP.zones[index]!;
+      this.zones.push({
+        info,
+        x: layout.x,
+        y: layout.y,
+        plots: layout.spots as Record<string, readonly number[]>,
+        cover: null,
+        spots: [],
+      });
     });
 
-    this.drawGround();
     const unlocked = new Set(this.options.unlocked);
     for (const zone of this.zones) {
       for (const spot of zone.info.spots) this.addSpot(zone, spot, unlocked.has(spot.id));
-      this.addSign(zone);
-      if (!zone.info.open) this.addFog(zone);
-      zone.share = this.restoredShare(zone);
-      this.applyWash(zone);
+      // Хмари: над закритою зоною, а над щойно відкритою — доки гравець її не побачить
+      if (!zone.info.open || !this.revealed.has(zone.info.id)) this.addCover(zone);
     }
     this.refreshAffordable(this.options.balance);
-    this.drawClouds();
+    this.drawShadows();
     for (let i = 0; i < this.butterflyCount(); i++) this.addButterfly();
 
     this.setupInput();
@@ -236,7 +325,12 @@ export class GardenScene {
     });
     this.fit(true);
     this.focusZone(this.options.focusId, false);
+    this.updateTiles();
     app.ticker.add((ticker) => this.tick(ticker.deltaMS));
+  }
+
+  private object(name: string): Sprite {
+    return new Sprite(Assets.get<Texture>(asset(`objects/${name}.webp`)));
   }
 
   private emojiTexture(emoji: string, size: number): Texture {
@@ -262,211 +356,279 @@ export class GardenScene {
     return { x: zone.x + ZONE_W / 2, y: zone.y + ZONE_H / 2 };
   }
 
-  /** Ліс довкола, галявини зон, живопліт між ними й доріжка. */
-  private drawGround() {
-    const random = seeded(11);
-    const { worldW, worldH } = this;
-    const g = new Graphics();
+  // ---------- Малюнок карти ----------
 
-    // Ліс: темна основа й крони дерев
-    g.rect(0, 0, worldW, worldH).fill(0x3f6e3a);
-    for (let i = 0; i < 900; i++) {
-      const x = random() * worldW;
-      const y = random() * worldH;
-      g.circle(x, y, 30 + random() * 55).fill(
-        [0x355f31, 0x4a7d40, 0x2f5a2c, 0x527f44][i % 4]!,
-      );
-    }
+  /** Розмита маленька карта — видно одразу, поки вантажаться чіткі плитки. */
+  private async loadPreview() {
+    const texture = await Assets.load<Texture>(asset("preview.webp"));
+    if (this.destroyed) return;
+    const preview = new Sprite(texture);
+    preview.setSize(this.worldW, this.worldH);
+    this.ground.addChildAt(preview, 0);
+  }
 
-    // Галявини зон
-    for (const zone of this.zones) {
-      const { x, y } = zone;
-      g.roundRect(x - 30, y - 30, ZONE_W + 60, ZONE_H + 60, 120).fill(0x6fa64f);
-      g.roundRect(x, y, ZONE_W, ZONE_H, 90).fill(0x86bd62);
-      for (let i = 0; i < 22; i++) {
-        g.ellipse(x + 60 + random() * (ZONE_W - 120), y + 60 + random() * (ZONE_H - 120), 40 + random() * 90, 25 + random() * 55).fill({
-          color: random() > 0.5 ? 0x8fc46a : 0x7bb658,
-          alpha: 0.7,
-        });
-      }
-    }
+  /** Вантажимо лише плитки, які зараз на екрані; на телефоні чи здалеку — менші. */
+  private updateTiles() {
+    const scale = this.world.scale.x * this.app.renderer.resolution;
+    const levels: ("low" | "high")[] = scale > 0.6 ? ["low", "high"] : ["low"];
+    const topLeft = this.world.toLocal({ x: 0, y: 0 });
+    const bottomRight = this.world.toLocal({ x: this.app.screen.width, y: this.app.screen.height });
+    const now = this.time;
 
-    // Доріжка змійкою через центри зон — у порядку розділів
-    const points = this.zones.map((zone) => this.zoneCenter(zone));
-    const first = points[0]!;
-    const path = (width: number, color: number) => {
-      g.moveTo(first.x, first.y - ZONE_H / 2 - 60);
-      for (const p of points) g.lineTo(p.x, p.y);
-      g.stroke({ width, color, cap: "round", join: "round" });
-    };
-    path(92, 0xd2bb85);
-    path(76, 0xe3cf9f);
-    for (const p of points) {
-      g.circle(p.x, p.y, 118).fill(0xd2bb85);
-      g.circle(p.x, p.y, 110).fill(0xe3cf9f);
-    }
-
-    // Трава й квіточки на галявинах (не на доріжці)
-    for (const zone of this.zones) {
-      const center = this.zoneCenter(zone);
-      for (let i = 0; i < 90; i++) {
-        const x = zone.x + 40 + random() * (ZONE_W - 80);
-        const y = zone.y + 40 + random() * (ZONE_H - 80);
-        if (Math.abs(y - center.y) < 60 || Math.hypot(x - center.x, y - center.y) < 130) continue;
-        const color = random() > 0.5 ? 0x5f9a42 : 0x6fa64f;
-        for (let blade = -1; blade <= 1; blade++) {
-          g.moveTo(x + blade * 4, y)
-            .quadraticCurveTo(x + blade * 6, y - 8, x + blade * 9, y - 14)
-            .stroke({ width: 2.5, color, cap: "round" });
-        }
-        if (i % 3 === 0) {
-          g.circle(x + 20, y + 10, 3.5).fill([0xf6f1e4, 0xf2d16b, 0xe8a0b8][i % 3]!);
+    for (const level of levels) {
+      const info = MAP.levels[level];
+      const size = MAP.tile / info.scale; // скільки карти покриває одна плитка
+      const c0 = Math.max(0, Math.floor((topLeft.x - 100) / size));
+      const c1 = Math.min(info.columns - 1, Math.floor((bottomRight.x + 100) / size));
+      const r0 = Math.max(0, Math.floor((topLeft.y - 100) / size));
+      const r1 = Math.min(info.rows - 1, Math.floor((bottomRight.y + 100) / size));
+      for (let row = r0; row <= r1; row++) {
+        for (let column = c0; column <= c1; column++) {
+          const url = asset(`${level}/${column}-${row}.webp`);
+          const known = this.tiles.get(url);
+          if (known) {
+            known.seen = now;
+            continue;
+          }
+          const tile: Tile = { sprite: null, url, level, seen: now };
+          this.tiles.set(url, tile);
+          void Assets.load<Texture>({ src: url, data: { autoGenerateMipmaps: true } }).then((texture) => {
+            if (this.destroyed || this.tiles.get(url) !== tile) return;
+            const sprite = new Sprite(texture);
+            sprite.position.set(column * size, row * size);
+            // Трохи більше за плитку — між сусідніми не просвічує тонка лінія
+            sprite.setSize(texture.width / info.scale + 1.5, texture.height / info.scale + 1.5);
+            tile.sprite = sprite;
+            (level === "low" ? this.tilesLow : this.tilesHigh).addChild(sprite);
+          });
         }
       }
     }
-    this.ground.addChild(g);
 
-    // Дерева в лісі довкола карти
-    for (let i = 0; i < 70; i++) {
-      const x = random() * worldW;
-      const y = random() * worldH;
-      if (this.zones.some((z) => x > z.x - 90 && x < z.x + ZONE_W + 90 && y > z.y - 90 && y < z.y + ZONE_H + 140)) continue;
-      const tree = this.emoji(random() > 0.4 ? "🌳" : "🌲", 120 + Math.round(random() * 3) * 20, 0.9);
-      tree.position.set(x, y);
-      this.ground.addChild(tree);
+    // Чіткі плитки, яких давно не видно, звільняють пам'ять (важливо для телефонів)
+    const high = [...this.tiles.values()].filter((t) => t.level === "high" && t.sprite);
+    if (high.length > 12) {
+      high.sort((a, b) => a.seen - b.seen);
+      for (const tile of high.slice(0, high.length - 12)) {
+        if (tile.seen === now) break;
+        tile.sprite?.destroy();
+        this.tiles.delete(tile.url);
+        void Assets.unload(tile.url);
+      }
     }
   }
 
-  private drawClouds() {
+  /** Тіні від хмар, що повільно пропливають над садом. */
+  private drawShadows() {
     const random = seeded(3);
     for (let i = 0; i < 9; i++) {
       const cloud = new Graphics();
-      cloud.ellipse(0, 0, 220, 100).fill({ color: 0x14301a, alpha: 0.07 });
-      cloud.ellipse(140, 30, 160, 80).fill({ color: 0x14301a, alpha: 0.06 });
-      cloud.ellipse(-130, 25, 140, 70).fill({ color: 0x14301a, alpha: 0.06 });
+      cloud.ellipse(0, 0, 260, 120).fill({ color: 0x14301a, alpha: 0.06 });
+      cloud.ellipse(170, 36, 190, 95).fill({ color: 0x14301a, alpha: 0.05 });
+      cloud.ellipse(-150, 30, 170, 85).fill({ color: 0x14301a, alpha: 0.05 });
       cloud.position.set(random() * this.worldW, random() * this.worldH);
-      this.clouds.addChild(cloud);
+      this.shadows.addChild(cloud);
     }
   }
 
-  /** Дерев'яна табличка з назвою зони над галявиною. */
-  private addSign(zone: ZoneView) {
+  // ---------- Хмари над закритими зонами ----------
+
+  private addCover(zone: ZoneView) {
+    const random = seeded(zone.info.number * 31);
+    const view = new Container();
+    const pad = 70;
+
+    const veil = new Sprite(this.cachedTexture("veil", veilTexture));
+    veil.position.set(zone.x - pad * 2, zone.y - pad * 2);
+    veil.setSize(ZONE_W + pad * 4, ZONE_H + pad * 4);
+    veil.alpha = 0.8;
+    view.addChild(veil);
+
+    // Хмарки сіткою з розкидом: густо, але зону під ними трохи видно
+    const puffs: CloudCover["puffs"] = [];
+    const texture = this.cachedTexture("cloud", cloudTexture);
+    const columns = 4;
+    const rows = 3;
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const x = zone.x + pad + ((column + 0.5) / columns) * (ZONE_W - 2 * pad) + (random() - 0.5) * 140;
+        const y = zone.y + pad + ((row + 0.5) / rows) * (ZONE_H - 2 * pad) + (random() - 0.5) * 100;
+        const sprite = new Sprite(texture);
+        sprite.anchor.set(0.5, 0.6);
+        const scale = 0.95 + random() * 0.5;
+        sprite.scale.set(scale * (random() < 0.5 ? -1 : 1), scale);
+        sprite.position.set(x, y);
+        sprite.alpha = 0.9 + random() * 0.1;
+        view.addChild(sprite);
+        puffs.push({ sprite, x, y, phase: random() * Math.PI * 2, scale });
+      }
+    }
+    // Нижні хмарки поверх верхніх — як на справжньому небі
+    view.sortableChildren = true;
+    for (const puff of puffs) puff.sprite.zIndex = puff.y;
+    veil.zIndex = -1;
+
+    view.eventMode = "static";
+    view.cursor = "pointer";
+    view.hitArea = new Rectangle(zone.x, zone.y, ZONE_W, ZONE_H);
+    view.on("pointertap", () => {
+      if (this.dragDistance <= 10 && !zone.info.open) this.options.onLockedZone(zone.info.id);
+    });
+    this.cover.addChild(view);
+
+    const sign = this.lockSign(zone);
+    zone.cover = { view, veil, puffs, sign };
+  }
+
+  private cachedTexture(key: string, make: () => Texture) {
+    let texture = this.textures.get(key);
+    if (!texture) {
+      texture = make();
+      this.textures.set(key, texture);
+    }
+    return texture;
+  }
+
+  /** Дерев'яна табличка посеред хмар: назва зони й коли вона відкриється. */
+  private lockSign(zone: ZoneView): Container {
     const { info } = zone;
-    const text = info.open ? `${info.emoji} ${info.name}` : `🔒 ${info.name}`;
     const sign = new Container();
     const board = new Graphics();
     const label = new Text({
-      text,
-      style: { fontFamily: this.labelFont, fontSize: 34, fontWeight: "800", fill: 0xfff6e0 },
+      text: info.open ? `${info.emoji} ${info.name}` : `🔒 ${info.name}`,
+      style: { fontFamily: this.labelFont, fontSize: 40, fontWeight: "800", fill: 0xfff6e0 },
       resolution: 2,
     });
     label.anchor.set(0.5);
-    const w = label.width + 48;
-    board.rect(-6, 20, 12, 60).fill(0x6e4630);
-    board.roundRect(-w / 2, -32, w, 64, 14).fill(0x8a5d34);
-    board.roundRect(-w / 2 + 5, -27, w - 10, 54, 11).fill(0x9a6b3f);
+    const w = label.width + 56;
+    board.roundRect(-w / 2, -38, w, 76, 16).fill(0x7a5230);
+    board.roundRect(-w / 2 + 6, -32, w - 12, 64, 12).fill(0x9a6b3f);
     sign.addChild(board, label);
     if (!info.open) {
       const hint = new Text({
         text: `після розділу ${info.number - 1}`,
-        style: { fontFamily: this.labelFont, fontSize: 22, fontWeight: "700", fill: 0x1e2a23 },
+        style: { fontFamily: this.labelFont, fontSize: 26, fontWeight: "700", fill: 0x1e2a23 },
         resolution: 2,
       });
       hint.anchor.set(0.5);
-      hint.y = 58;
-      const pill = new Graphics().roundRect(-hint.width / 2 - 14, 40, hint.width + 28, 36, 18).fill({ color: 0xffffff, alpha: 0.85 });
+      hint.y = 66;
+      const pill = new Graphics()
+        .roundRect(-hint.width / 2 - 16, 46, hint.width + 32, 42, 21)
+        .fill({ color: 0xffffff, alpha: 0.9 });
       sign.addChild(pill, hint);
     }
-    sign.position.set(zone.x + ZONE_W / 2, zone.y - 70);
+    const c = this.zoneCenter(zone);
+    sign.position.set(c.x, c.y - 20);
     this.ui.addChild(sign);
+    return sign;
   }
 
-  /** Туман над закритою зоною; дотик підказує, як її відкрити. */
-  private addFog(zone: ZoneView) {
-    const random = seeded(zone.info.number * 31);
-    const fog = new Graphics();
-    fog.roundRect(zone.x - 40, zone.y - 40, ZONE_W + 80, ZONE_H + 80, 140).fill({ color: 0xe9efe6, alpha: 0.55 });
-    // Клуби туману: кілька кіл одне в одному — край розмитий, а не чіткий
-    for (let i = 0; i < 24; i++) {
-      const x = zone.x + random() * ZONE_W;
-      const y = zone.y + random() * ZONE_H;
-      const r = 120 + random() * 140;
-      for (const k of [1, 0.82, 0.64, 0.46]) {
-        fog.circle(x, y, r * k).fill({ color: 0xf4f7f2, alpha: 0.1 });
-      }
+  /** Відкрилась нова зона: хмари розлітаються в боки й тануть. */
+  private async revealZone(zone: ZoneView) {
+    const cover = zone.cover;
+    if (!cover) return;
+    zone.cover = null;
+    this.revealed.add(zone.info.id);
+    saveRevealed(this.revealed);
+    cover.view.eventMode = "none";
+
+    if (this.reducedMotion) {
+      cover.view.destroy({ children: true });
+      cover.sign.destroy({ children: true });
+      return;
     }
-    fog.eventMode = "static";
-    fog.cursor = "pointer";
-    fog.hitArea = new Rectangle(zone.x, zone.y, ZONE_W, ZONE_H);
-    fog.on("pointertap", () => {
-      if (this.dragDistance <= 10) this.options.onLockedZone(zone.info.id);
+    await this.tweens.wait(500);
+    if (this.destroyed) return;
+
+    const c = this.zoneCenter(zone);
+    const starts = cover.puffs.map((p) => {
+      const angle = Math.atan2(p.y - c.y, p.x - c.x) + rand(-0.3, 0.3);
+      return { ...p, dx: Math.cos(angle) * rand(500, 900), dy: Math.sin(angle) * rand(350, 650) };
     });
-    this.fog.addChild(fog);
+    void this.tweens.run(500, (k) => {
+      cover.sign.alpha = 1 - k;
+      cover.sign.scale.set(1 + k * 0.3);
+    });
+    this.sparkles(c.x, c.y, 14, 260);
+    await this.tweens.run(
+      1700,
+      (k) => {
+        for (const p of starts) {
+          p.sprite.position.set(p.x + p.dx * k, p.y + p.dy * k);
+          p.sprite.scale.set(Math.sign(p.sprite.scale.x) * p.scale * (1 + k * 0.5), p.scale * (1 + k * 0.5));
+          p.sprite.alpha = 1 - k;
+        }
+        cover.veil.alpha = 0.8 * (1 - k);
+      },
+      { easing: ease.outCubic },
+    );
+    cover.view.destroy({ children: true });
+    cover.sign.destroy({ children: true });
+    for (let i = 0; i < 2; i++) this.addButterfly(c.x + rand(-200, 200), c.y + rand(-150, 150));
   }
+
+  // ---------- Ділянки ----------
 
   private addSpot(zone: ZoneView, spot: GardenSpot, unlocked: boolean) {
-    const x = zone.x + (spot.x / 100) * ZONE_W;
-    const y = zone.y + (spot.y / 100) * ZONE_H;
-    const big = spot.cost > 1;
-    const baseY = y + 38;
+    // [x, y, ширина, висота] землі на карті; якщо раптом немає — за відсотками
+    const plot = zone.plots[spot.id] ?? [
+      zone.x + (spot.x / 100) * ZONE_W,
+      zone.y + (spot.y / 100) * ZONE_H,
+      280,
+      150,
+    ];
+    const [x = 0, y = 0, w = 280, h = 150] = plot;
     const open = zone.info.open;
+    const big = spot.cost > 1;
+    const bottom = y + h / 2;
+    const baseY = y + h * 0.18; // куди «стає» рослина
 
-    // Грядка — частина землі (під сірою вуаллю, поки зона заросла)
-    const bed = new Graphics();
-    const rx = big ? 115 : 88;
-    bed.ellipse(x, baseY + 4, rx + 8, 38).fill(0x6e4630);
-    bed.ellipse(x, baseY, rx, 32).fill(0x8b5a3c);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      bed.circle(x + Math.cos(a) * rx * 0.55, baseY + Math.sin(a) * 14, 4).fill(0x6e4630);
-    }
-    this.ground.addChild(bed);
-
-    // Зарості
+    // Зарості на всю ділянку
     const bushHolder = new Container();
-    bushHolder.position.set(x, baseY);
+    bushHolder.position.set(x, bottom);
     const bushWiggle = new Container();
     bushHolder.addChild(bushWiggle);
-    const glow = new Graphics().circle(0, -40, 70).stroke({ width: 6, color: 0xffe9a8 });
+    const glow = new Graphics()
+      .ellipse(0, -h / 2, w * 0.62, h * 0.78)
+      .stroke({ width: 8, color: 0xffe9a8 });
     glow.alpha = 0;
     bushWiggle.addChild(glow);
-    const leaves: [string, number, number, number, number][] = [
-      ["🌿", -38, 0, -0.35, big ? 92 : 78],
-      ["🌿", 36, 2, 0.4, big ? 88 : 74],
-      ["🍂", -10, -8, 0.1, 44],
-      ["🌿", 0, -20, 0, big ? 104 : 88],
-      ["🍃", 30, -40, 0.6, 40],
-    ];
-    for (const [emoji, lx, ly, rotation, size] of leaves) {
-      const leaf = this.emoji(emoji, size, 0.95);
-      leaf.position.set(lx, ly);
-      leaf.rotation = rotation;
-      leaf.tint = 0xb4bea6;
-      bushWiggle.addChild(leaf);
-    }
-    this.ground.addChild(bushHolder);
+    const bush = this.object(OVERGROWN[(spot.id.length + Math.round(x)) % OVERGROWN.length]!);
+    bush.anchor.set(0.5, 0.94);
+    const bushScale = (w * 1.12) / bush.texture.width;
+    bush.scale.set(bushScale * (Math.round(y) % 2 ? -1 : 1), bushScale);
+    bushWiggle.addChild(bush);
+    this.overgrowth.addChild(bushHolder);
 
-    // Рослина
+    // Рослина: намальована, якщо вже є, або поки емодзі
     const plantHolder = new Container();
     plantHolder.position.set(x, baseY);
     plantHolder.zIndex = baseY;
     const plantSway = new Container();
     plantHolder.addChild(plantSway);
-    plantSway.addChild(this.emoji(spot.emoji, big ? 150 : 118, 0.92));
-    const shadow = new Graphics().ellipse(0, 4, big ? 70 : 52, 14).fill({ color: 0x000000, alpha: 0.15 });
+    const art = PLANT_ART[spot.id];
+    if (art) {
+      const sprite = this.object(art);
+      sprite.anchor.set(0.5, 0.9);
+      sprite.scale.set((w * (big ? 0.95 : 0.8)) / sprite.texture.width);
+      plantSway.addChild(sprite);
+    } else {
+      plantSway.addChild(this.emoji(spot.emoji, Math.round(w * (big ? 0.55 : 0.45)), 0.92));
+    }
+    const shadow = new Graphics().ellipse(0, 4, w * 0.3, h * 0.12).fill({ color: 0x000000, alpha: 0.18 });
     plantHolder.addChildAt(shadow, 0);
     this.plants.addChild(plantHolder);
 
-    // Цінник і підпис
+    // Цінник і підпис — під ділянкою
     const badge = this.pill("", 0x1e2a23, 0xffffff);
-    badge.position.set(x, baseY + 52);
+    badge.position.set(x, bottom + 24);
     const label = this.pill(spot.name, 0xffffff, 0x1f5132);
-    label.position.set(x, baseY + 52);
+    label.position.set(x, bottom + 24);
     this.ui.addChild(badge, label);
 
     const hit = new Container();
-    hit.position.set(x, baseY - 40);
-    hit.hitArea = new Circle(0, 0, big ? 110 : 90);
+    hit.position.set(x, y - h * 0.15);
+    hit.hitArea = new Ellipse(0, 0, w * 0.58, h * 0.95);
     hit.eventMode = open ? "static" : "none";
     hit.cursor = "pointer";
     this.ui.addChild(hit);
@@ -510,7 +672,7 @@ export class GardenScene {
     const bg = new Graphics();
     const label = new Text({
       text,
-      style: { fontFamily: this.labelFont, fontSize: 22, fontWeight: "700", fill: color },
+      style: { fontFamily: this.labelFont, fontSize: 24, fontWeight: "700", fill: color },
       resolution: 2.5,
     });
     label.anchor.set(0.5);
@@ -523,9 +685,9 @@ export class GardenScene {
     const [bg, label] = pill.children as [Graphics, Text];
     label.text = text;
     label.style.fill = color;
-    const w = label.width + 26;
+    const w = label.width + 28;
     bg.clear()
-      .roundRect(-w / 2, -18, w, 36, 18)
+      .roundRect(-w / 2, -19, w, 38, 19)
       .fill({ color: background, alpha: background === 0xffffff ? 0.92 : 0.85 });
   }
 
@@ -548,30 +710,6 @@ export class GardenScene {
       if (view.affordable) this.setPill(view.badge, cost, 0xf2b632, 0x1e2a23);
       else this.setPill(view.badge, `🔒 ${cost}`, 0x1e2a23, 0xffffff);
     }
-  }
-
-  // ---------- Колір зон ----------
-
-  private restoredShare(zone: ZoneView) {
-    if (zone.spots.length === 0) return 1;
-    return zone.spots.filter((s) => s.unlocked).length / zone.spots.length;
-  }
-
-  private applyWash(zone: ZoneView) {
-    zone.wash.alpha = 0.5 * (1 - zone.share);
-  }
-
-  private async fadeWash(zone: ZoneView) {
-    const from = zone.share;
-    const to = this.restoredShare(zone);
-    await this.tweens.run(
-      1200,
-      (k) => {
-        zone.share = lerp(from, to, k);
-        this.applyWash(zone);
-      },
-      { easing: ease.inOutSine },
-    );
   }
 
   private butterflyCount() {
@@ -597,12 +735,6 @@ export class GardenScene {
       this.options.onSpend?.(view.spot, this.clientPoint(view.baseX, view.baseY - 50));
       void this.playUnlock(view, this.reducedMotion ? 0 : 650);
     }
-    if (fresh.length === 0) {
-      for (const zone of this.zones) {
-        zone.share = this.restoredShare(zone);
-        this.applyWash(zone);
-      }
-    }
   }
 
   private clientPoint(x: number, y: number) {
@@ -617,7 +749,7 @@ export class GardenScene {
     if (view.busy || this.reducedMotion || this.pointers.size > 0) return;
     const target = view.unlocked ? view.plantSway : view.bushWiggle;
     const from = target.scale.x;
-    const to = on ? 1.08 : 1;
+    const to = on ? 1.06 : 1;
     void this.tweens.run(220, (k) => target.scale.set(lerp(from, to, k)), { easing: ease.outBack });
   }
 
@@ -625,8 +757,8 @@ export class GardenScene {
     if (this.reducedMotion) return;
     await this.keyframes(target, [
       [0, 1, 1],
-      [0.3, 1.15, 0.85],
-      [0.65, 0.95, 1.06],
+      [0.3, 1.1, 0.88],
+      [0.65, 0.96, 1.05],
       [1, 1, 1],
     ], 320);
   }
@@ -661,7 +793,7 @@ export class GardenScene {
     );
   }
 
-  /** Головний момент: заросли розлітаються, рослина «вистрибує» з землі. */
+  /** Головний момент: зарості розлітаються, рослина «вистрибує» з землі. */
   private async playUnlock(view: SpotView, delay: number) {
     view.busy = true;
     const { tweens } = this;
@@ -670,8 +802,6 @@ export class GardenScene {
 
     if (this.reducedMotion) {
       this.showState(view);
-      view.zone.share = this.restoredShare(view.zone);
-      this.applyWash(view.zone);
       view.busy = false;
       return;
     }
@@ -680,7 +810,7 @@ export class GardenScene {
     await tweens.run(
       380,
       (k) => {
-        bush.rotation = Math.sin(k * 42) * 0.14 * (1 - k * 0.5);
+        bush.rotation = Math.sin(k * 42) * 0.08 * (1 - k * 0.5);
         bush.x = Math.sin(k * 57) * 6;
       },
       { easing: ease.linear },
@@ -701,8 +831,8 @@ export class GardenScene {
         badge.alpha = 1;
         badge.scale.set(1);
       });
-    await tweens.run(90, (k) => view.bushHolder.scale.set(lerp(1, 1.22, k)));
-    await tweens.run(140, (k) => view.bushHolder.scale.set(lerp(1.22, 0, k)), {
+    await tweens.run(90, (k) => view.bushHolder.scale.set(lerp(1, 1.12, k)));
+    await tweens.run(160, (k) => view.bushHolder.scale.set(lerp(1.12, 0, k)), {
       easing: ease.inCubic,
     });
     view.bushHolder.visible = false;
@@ -710,7 +840,6 @@ export class GardenScene {
     view.plantHolder.visible = true;
     view.plantHolder.scale.set(0);
     this.sparkles(view.baseX, view.baseY - 70, 9, 120);
-    void this.fadeWash(view.zone);
     await this.keyframes(view.plantHolder, [
       [0, 0, 0],
       [0.3, 1.3, 0.55],
@@ -740,14 +869,13 @@ export class GardenScene {
 
   private leafBurst(x: number, y: number) {
     const kinds = ["🍃", "🍃", "🌿", "🍂"];
-    for (let i = 0; i < 16; i++) {
-      const leaf = this.emoji(kinds[i % kinds.length]!, 40);
-      leaf.position.set(x + rand(-30, 30), y + rand(-20, 20));
+    for (let i = 0; i < 18; i++) {
+      const leaf = this.emoji(kinds[i % kinds.length]!, 44);
+      leaf.position.set(x + rand(-40, 40), y + rand(-20, 20));
       leaf.scale.set(rand(0.5, 1));
       leaf.rotation = rand(0, Math.PI * 2);
-      leaf.tint = 0xc9d3b8;
       const angle = rand(-Math.PI, 0);
-      const speed = rand(250, 520);
+      const speed = rand(280, 560);
       this.addParticle(leaf, {
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed - 120,
@@ -760,9 +888,9 @@ export class GardenScene {
   }
 
   private dustPuff(x: number, y: number) {
-    for (let i = 0; i < 8; i++) {
-      const puff = new Graphics().circle(0, 0, 22).fill({ color: 0xe9dcc0, alpha: 0.8 });
-      puff.position.set(x + rand(-50, 50), y + rand(-8, 8));
+    for (let i = 0; i < 9; i++) {
+      const puff = new Graphics().circle(0, 0, 24).fill({ color: 0xe9dcc0, alpha: 0.8 });
+      puff.position.set(x + rand(-60, 60), y + rand(-8, 8));
       puff.scale.set(rand(0.4, 0.8));
       this.addParticle(puff, {
         vx: rand(-90, 90),
@@ -779,7 +907,7 @@ export class GardenScene {
   private sparkles(x: number, y: number, count: number, radius: number) {
     for (let i = 0; i < count; i++) {
       const angle = (i / count) * Math.PI * 2 + rand(-0.3, 0.3);
-      const star = this.emoji(i % 3 === 0 ? "⭐" : "✨", 34);
+      const star = this.emoji(i % 3 === 0 ? "⭐" : "✨", 36);
       star.position.set(x, y);
       star.scale.set(rand(0.5, 0.9));
       const speed = rand(radius * 1.5, radius * 2.6);
@@ -801,7 +929,7 @@ export class GardenScene {
     const topLeft = this.world.toLocal({ x: 0, y: 0 });
     const bottomRight = this.world.toLocal({ x: this.app.screen.width, y: this.app.screen.height });
     for (let i = 0; i < 160; i++) {
-      const piece = new Graphics().rect(-7, -4, 14, 8).fill(colors[i % colors.length]!);
+      const piece = new Graphics().rect(-8, -5, 16, 10).fill(colors[i % colors.length]!);
       piece.position.set(rand(topLeft.x, bottomRight.x), topLeft.y - rand(20, 300));
       piece.rotation = rand(0, Math.PI);
       this.addParticle(piece, {
@@ -820,14 +948,14 @@ export class GardenScene {
 
   /** Метелики літають лише над відкритими зонами. */
   private randomOpenPoint() {
-    const open = this.zones.filter((z) => z.info.open);
+    const open = this.zones.filter((z) => z.info.open && !z.cover);
     const zone = open[Math.floor(Math.random() * open.length)] ?? this.zones[0]!;
-    return { x: zone.x + rand(60, ZONE_W - 60), y: zone.y + rand(60, ZONE_H - 60) };
+    return { x: zone.x + rand(200, ZONE_W - 200), y: zone.y + rand(150, ZONE_H - 150) };
   }
 
   private addButterfly(x?: number, y?: number) {
     const start = x !== undefined && y !== undefined ? { x, y } : this.randomOpenPoint();
-    const view = this.emoji("🦋", 40);
+    const view = this.emoji("🦋", 44);
     view.position.set(start.x, start.y);
     this.fx.addChild(view);
     this.butterflies.push({ view, ...start, tx: start.x, ty: start.y, speed: rand(50, 90), phase: rand(0, 9) });
@@ -852,17 +980,18 @@ export class GardenScene {
       this.clamp();
       this.checkFocus();
     }
+    this.updateTiles();
 
     for (const view of this.spots.values()) {
       if (!calm && view.unlocked) {
-        view.plantSway.rotation = Math.sin(t * 1.6 + view.phase) * 0.045;
+        view.plantSway.rotation = Math.sin(t * 1.6 + view.phase) * 0.04;
       }
       if (!view.unlocked && view.affordable && !calm && !view.busy) {
         const cycle = (t + view.phase) % 2.2;
-        view.bushWiggle.rotation = cycle < 0.5 ? Math.sin(cycle * 25) * 0.06 * (1 - cycle * 2) : 0;
+        view.bushWiggle.rotation = cycle < 0.5 ? Math.sin(cycle * 25) * 0.035 * (1 - cycle * 2) : 0;
         const pulse = (t * 0.55 + view.phase) % 1;
         view.glow.alpha = 0.8 * (1 - pulse);
-        view.glow.scale.set(0.8 + pulse * 0.6);
+        view.glow.scale.set(0.85 + pulse * 0.35);
         view.badge.scale.set(1 + Math.max(0, Math.sin(t * 4 + view.phase)) * 0.06);
       } else if (!view.affordable) {
         view.glow.alpha = 0;
@@ -891,6 +1020,15 @@ export class GardenScene {
 
     if (calm) return;
 
+    // Хмари над закритими зонами ледь гойдаються
+    for (const zone of this.zones) {
+      if (!zone.cover) continue;
+      for (const puff of zone.cover.puffs) {
+        puff.sprite.x = puff.x + Math.sin(t * 0.35 + puff.phase) * 14;
+        puff.sprite.y = puff.y + Math.sin(t * 0.5 + puff.phase * 1.7) * 6;
+      }
+    }
+
     for (const b of this.butterflies) {
       const dx = b.tx - b.x;
       const dy = b.ty - b.y;
@@ -910,7 +1048,7 @@ export class GardenScene {
       b.view.scale.x = (dx < 0 ? -1 : 1) * (0.45 + 0.55 * Math.abs(Math.sin(t * 13 + b.phase)));
     }
 
-    for (const cloud of this.clouds.children) {
+    for (const cloud of this.shadows.children) {
       cloud.x += 14 * dt;
       if (cloud.x > this.worldW + 300) cloud.x = -300;
     }
@@ -921,17 +1059,18 @@ export class GardenScene {
   /** Масштаб, за якого одна зона займає майже весь екран. */
   private get zoneScale() {
     const { width, height } = this.app.screen;
-    return Math.min(width / (ZONE_W + 160), height / (ZONE_H + 260));
+    return Math.min(width / 1300, height / 860);
   }
 
   private get minScale() {
     const { width, height } = this.app.screen;
-    // Віддалити можна, доки карта ще закриває весь екран (або половину зони на вузькому)
-    return Math.min(this.zoneScale * 0.75, Math.max(width / this.worldW, height / this.worldH));
+    // Віддалити можна, доки карта ще закриває весь екран
+    return Math.min(this.zoneScale, Math.max(width / this.worldW, height / this.worldH));
   }
 
   private get maxScale() {
-    return this.zoneScale * 2.4;
+    // Ближче за натуральний розмір малюнка — уже розмито
+    return Math.max(this.zoneScale, Math.min(this.zoneScale * 2.4, 1.25));
   }
 
   /** Розмір полотна, коли камеру налаштовували востаннє. */
@@ -965,10 +1104,9 @@ export class GardenScene {
   private clamp() {
     const s = this.world.scale.x;
     const { width, height } = this.app.screen;
-    // Трохи за край карти можна заїхати (там той самий ліс — межі не видно), щоб
-    // і крайню зону можна було поставити посередині екрана
+    // Трохи за край карти можна заїхати, щоб і крайню зону можна було поставити посередині
     const clampAxis = (pos: number, view: number, size: number) => {
-      const slack = view * 0.35;
+      const slack = 0;
       return size + 2 * slack <= view
         ? (view - size) / 2
         : Math.min(slack, Math.max(view - size - slack, pos));
@@ -994,6 +1132,8 @@ export class GardenScene {
       this.focusedId = best.info.id;
       this.options.onFocus(best.info.id);
     }
+    // Щойно відкрита зона під хмарами: гравець на неї подивився — хмари розходяться
+    if (best?.info.open && best.cover && bestDistance < ZONE_W * 0.35) void this.revealZone(best);
   }
 
   /** Перелетіти камерою до зони. */
@@ -1005,7 +1145,7 @@ export class GardenScene {
     const fromScale = this.world.scale.x;
     const toScale = Math.max(fromScale, this.zoneScale);
     const { width, height } = this.app.screen;
-    const target = (scale: number) => ({ x: width / 2 - c.x * scale, y: height / 2 - (c.y - 30) * scale });
+    const target = (scale: number) => ({ x: width / 2 - c.x * scale, y: height / 2 - c.y * scale });
     if (!animate || this.reducedMotion) {
       this.world.scale.set(toScale);
       this.world.position.copyFrom(target(toScale));
@@ -1025,12 +1165,6 @@ export class GardenScene {
       },
       { easing: ease.inOutSine },
     ).then(() => this.checkFocus());
-  }
-
-  zoomBy(factor: number) {
-    const from = this.world.scale.x;
-    const to = from * factor;
-    void this.tweens.run(250, (k) => this.setScale(lerp(from, to, k)));
   }
 
   private setupInput() {

@@ -17,3 +17,6 @@ Thumbs.db
 
 # Локальна база даних
 backend/data/
+
+# Картинки для перевірки ділянок (art/build_map.py)
+art/build/

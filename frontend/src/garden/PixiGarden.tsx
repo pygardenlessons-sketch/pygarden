@@ -72,27 +72,6 @@ export function PixiGarden({ zones, unlocked, balance, focus, onSelect, onLocked
       <div className="pixi-garden-canvas" ref={hostRef} />
       {!ready && <p className="pixi-garden-loading">Сад прокидається…</p>}
 
-      {ready && (
-        <div className="pixi-garden-zoom">
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => sceneRef.current?.zoomBy(1.4)}
-            aria-label="Наблизити"
-          >
-            ＋
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => sceneRef.current?.zoomBy(1 / 1.4)}
-            aria-label="Віддалити"
-          >
-            －
-          </button>
-        </div>
-      )}
-
       {/* Для клавіатури й читачів екрана — ті самі ділянки звичайними кнопками */}
       <div className="visually-hidden">
         {openZones.map((zone) => (
