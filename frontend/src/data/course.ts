@@ -47,14 +47,28 @@ export const solvedCount = (chapter: Chapter, completed: string[]) =>
 export const isChapterDone = (chapter: Chapter, completed: string[]) =>
   solvedCount(chapter, completed) === questsOf(chapter).length;
 
-/** Розділ відкритий, якщо це перший розділ або попередній пройдено повністю. */
-export function isChapterOpen(chapter: Chapter, completed: string[]): boolean {
+/** Скільки перших розділів можна пройти без акаунта. */
+export const GUEST_CHAPTERS = 2;
+
+/** Що сказати гостю про закритий для нього розділ. */
+export const SIGN_IN_TEXT = "Щоб грати далі, увійди в акаунт учня: логін і пароль дає вчитель.";
+
+/** Гість дійшов до розділу, для якого треба увійти в акаунт учня. */
+export const needsSignIn = (chapter: Chapter, guest: boolean) =>
+  guest && CHAPTERS.indexOf(chapter) >= GUEST_CHAPTERS;
+
+/**
+ * Розділ відкритий, якщо це перший розділ або попередній пройдено повністю.
+ * Гостю (guest: true) — лише перші GUEST_CHAPTERS розділів.
+ */
+export function isChapterOpen(chapter: Chapter, completed: string[], guest = false): boolean {
+  if (needsSignIn(chapter, guest)) return false;
   const index = CHAPTERS.indexOf(chapter);
   const previous = CHAPTERS[index - 1];
   return index === 0 || (previous !== undefined && isChapterDone(previous, completed));
 }
 
 /** Останній відкритий розділ — з нього гравець продовжує. */
-export function currentChapter(completed: string[]): Chapter {
-  return CHAPTERS.findLast((chapter) => isChapterOpen(chapter, completed)) ?? CHAPTERS[0]!;
+export function currentChapter(completed: string[], guest = false): Chapter {
+  return CHAPTERS.findLast((chapter) => isChapterOpen(chapter, completed, guest)) ?? CHAPTERS[0]!;
 }

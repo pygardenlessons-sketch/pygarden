@@ -1,17 +1,30 @@
 // Список розділів курсу з прогресом.
 
-import { CHAPTERS, isChapterOpen, questsOf, solvedCount, UPCOMING } from "../data/course.ts";
+import {
+  CHAPTERS,
+  GUEST_CHAPTERS,
+  isChapterOpen,
+  needsSignIn,
+  questsOf,
+  SIGN_IN_TEXT,
+  solvedCount,
+  UPCOMING,
+} from "../data/course.ts";
+import { useIsGuest } from "../game/account.ts";
 import { useProgress } from "../game/progress.ts";
 
 export function ChapterList() {
   const { completed } = useProgress();
+  const guest = useIsGuest();
 
   return (
     <main className="page">
       <h1 className="page-title">Розділи</h1>
       <ol className="chapter-list">
         {CHAPTERS.map((chapter, i) => {
-          const open = isChapterOpen(chapter, completed);
+          const open = isChapterOpen(chapter, completed, guest);
+          // Перший розділ, закритий для гостя: тут пояснюємо, що далі — з акаунтом
+          const signIn = i === GUEST_CHAPTERS && needsSignIn(chapter, guest);
           const total = questsOf(chapter).length;
           const solved = solvedCount(chapter, completed);
           const done = solved === total;
@@ -29,7 +42,9 @@ export function ChapterList() {
                 <p>
                   {open
                     ? `Зона «${chapter.zone.name}» · ⭐ ${solved}/${total}`
-                    : `Пройди розділ ${i} «${previous?.title}», щоб відкрити`}
+                    : signIn
+                      ? SIGN_IN_TEXT
+                      : `Пройди розділ ${i} «${previous?.title}», щоб відкрити`}
                 </p>
                 {open && (
                   <div className="progress-bar" aria-hidden="true">
@@ -43,6 +58,11 @@ export function ChapterList() {
                   className={done ? "button button--secondary" : "button"}
                 >
                   {done ? "Переглянути" : solved > 0 ? "Продовжити" : "Почати"}
+                </a>
+              )}
+              {signIn && (
+                <a href="#account" className="button">
+                  Увійти
                 </a>
               )}
             </li>

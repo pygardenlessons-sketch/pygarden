@@ -3,9 +3,16 @@
 // які гравець відновлює за зірочки. Малює карту PixiJS (див. garden/scene.ts).
 
 import { useMemo, useState } from "react";
-import { CHAPTERS, currentChapter, findChapter, isChapterOpen } from "../data/course.ts";
+import {
+  CHAPTERS,
+  currentChapter,
+  findChapter,
+  isChapterOpen,
+  needsSignIn,
+  SIGN_IN_TEXT,
+} from "../data/course.ts";
 import type { Chapter, GardenSpot } from "../data/types.ts";
-import { useAccount } from "../game/account.ts";
+import { useAccount, useIsGuest } from "../game/account.ts";
 import { starBalance, unlockSpot, useProgress, type Progress } from "../game/progress.ts";
 import { useWelcomeDismissed } from "../game/welcome.ts";
 import { PixiGarden } from "../garden/PixiGarden.tsx";
@@ -14,13 +21,13 @@ import { UnlockDialog } from "./UnlockDialog.tsx";
 import { WelcomeBanner } from "./WelcomeBanner.tsx";
 
 /** З якої зони почати: перша відкрита, де ще є що відновлювати, або поточна. */
-function startChapter(progress: Progress): Chapter {
+function startChapter(progress: Progress, guest: boolean): Chapter {
   return (
     CHAPTERS.find(
       (c) =>
-        isChapterOpen(c, progress.completed) &&
+        isChapterOpen(c, progress.completed, guest) &&
         c.zone.spots.some((spot) => !progress.unlocked.includes(spot.id)),
-    ) ?? currentChapter(progress.completed)
+    ) ?? currentChapter(progress.completed, guest)
   );
 }
 
@@ -32,6 +39,7 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
   const balance = starBalance(progress);
   const [selected, setSelected] = useState<GardenSpot | null>(null);
   const account = useAccount();
+  const guest = useIsGuest();
   const welcomeDismissed = useWelcomeDismissed();
 
   // Привітання — лише для новачків: ще нічого не пройшли й не закривали плашку.
@@ -41,7 +49,7 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
   const showWelcome = isNewPlayer && !isTeacher && !welcomeDismissed;
 
   // Які зони відкриті. Карта будується заново лише тоді, коли це змінюється.
-  const openKey = CHAPTERS.map((c) => (isChapterOpen(c, progress.completed) ? 1 : 0)).join("");
+  const openKey = CHAPTERS.map((c) => (isChapterOpen(c, progress.completed, guest) ? 1 : 0)).join("");
   const zones = useMemo<ZoneInfo[]>(
     () =>
       CHAPTERS.map((c, i) => ({
@@ -59,7 +67,9 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
   // Закриту зону з адреси не показуємо — летимо до початкової.
   const requested = findChapter(zoneId);
   const initial =
-    requested && isChapterOpen(requested, progress.completed) ? requested : startChapter(progress);
+    requested && isChapterOpen(requested, progress.completed, guest)
+      ? requested
+      : startChapter(progress, guest);
   const [focus, setFocus] = useState({ zoneId: initial.id });
   // Адреса змінилась (наприклад, перейшли за посиланням #garden/numbers) — летимо туди
   const [addressZone, setAddressZone] = useState(zoneId);
@@ -84,7 +94,10 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
     const index = CHAPTERS.findIndex((c) => c.id === id);
     const chapter = CHAPTERS[index]!;
     setLockedNote(
-      `Зона «${chapter.zone.name}» поки в тумані. Пройди розділ ${index} до кінця, щоб її відкрити.`,
+      `Зона «${chapter.zone.name}» поки в тумані. ` +
+        (needsSignIn(chapter, guest)
+          ? SIGN_IN_TEXT
+          : `Пройди розділ ${index} до кінця, щоб її відкрити.`),
     );
   }
 
@@ -123,6 +136,7 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
           <ZoneHint
             chapter={visible}
             progress={progress}
+            guest={guest}
             balance={balance}
             onGoToZone={(id) => setFocus({ zoneId: id })}
           />
@@ -143,18 +157,20 @@ export function GardenView({ zoneId }: { zoneId?: string }) {
 function ZoneHint({
   chapter,
   progress,
+  guest,
   balance,
   onGoToZone,
 }: {
   chapter: Chapter;
   progress: Progress;
+  guest: boolean;
   balance: number;
   onGoToZone: (zoneId: string) => void;
 }) {
   const { zone } = chapter;
   const index = CHAPTERS.indexOf(chapter);
   const nextChapter = CHAPTERS[index + 1];
-  const open = isChapterOpen(chapter, progress.completed);
+  const open = isChapterOpen(chapter, progress.completed, guest);
   const zoneDone = zone.spots.every((spot) => progress.unlocked.includes(spot.id));
   const anyUnlocked = zone.spots.some((spot) => progress.unlocked.includes(spot.id));
 
@@ -162,16 +178,22 @@ function ZoneHint({
   let link: { href: string; label: string } | null = null;
   let goTo: { zoneId: string; label: string } | null = null;
 
-  if (!open) {
+  if (needsSignIn(chapter, guest)) {
+    text = `Зона «${zone.name}» поки в тумані. ${SIGN_IN_TEXT}`;
+    link = { href: "#account", label: "Увійти →" };
+  } else if (!open) {
     text = `Зона «${zone.name}» поки в тумані. Пройди розділ ${index} до кінця, щоб її відкрити.`;
     const previous = CHAPTERS[index - 1];
     if (previous) link = { href: `#quests/${previous.id}`, label: "До квестів →" };
   } else if (zoneDone) {
     if (!nextChapter) {
       text = `Зону «${zone.name}» відновлено! 🎉 Нові зони — незабаром.`;
-    } else if (isChapterOpen(nextChapter, progress.completed)) {
+    } else if (isChapterOpen(nextChapter, progress.completed, guest)) {
       text = `Зону «${zone.name}» відновлено! 🎉 На тебе чекає наступна зона.`;
       goTo = { zoneId: nextChapter.id, label: `${nextChapter.zone.emoji} ${nextChapter.zone.name} →` };
+    } else if (needsSignIn(nextChapter, guest)) {
+      text = `Зону «${zone.name}» відновлено! 🎉 ${SIGN_IN_TEXT}`;
+      link = { href: "#account", label: "Увійти →" };
     } else {
       text = `Зону «${zone.name}» відновлено! 🎉 Пройди розділ ${index + 1} до кінця, щоб відкрити зону «${nextChapter.zone.name}».`;
       link = { href: `#quests/${chapter.id}`, label: "До квестів →" };

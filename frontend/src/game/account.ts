@@ -35,6 +35,15 @@ export function useAccount(): Account {
   );
 }
 
+/**
+ * Грає гість, якого обмежує GUEST_CHAPTERS: на сайті, де можна увійти, але ще не увійшли.
+ * Вчитель грає як гість, але бачить увесь курс; без сервера (API вимкнено) обмежень немає.
+ */
+export function useIsGuest(): boolean {
+  const account = useAccount();
+  return API_ENABLED && account.status === "guest";
+}
+
 async function signedIn(me: Me) {
   if (me.role === "student") await switchToStudent();
   else switchToGuest(); // вчитель грає як гість — його прогрес не зберігається

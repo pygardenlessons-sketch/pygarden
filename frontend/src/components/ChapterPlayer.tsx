@@ -1,8 +1,9 @@
 // Проходження розділу: перемикач кроків (поради й квести) і поточний крок.
 
 import { useState } from "react";
-import { CHAPTERS, isChapterDone, isQuest } from "../data/course.ts";
+import { CHAPTERS, isChapterDone, isQuest, needsSignIn, SIGN_IN_TEXT } from "../data/course.ts";
 import type { Chapter, Step } from "../data/types.ts";
+import { useIsGuest } from "../game/account.ts";
 import { useProgress } from "../game/progress.ts";
 import { scrollToTop } from "../scroll.ts";
 import { FillBlankCard } from "./FillBlankCard.tsx";
@@ -26,6 +27,9 @@ export function ChapterPlayer({ chapter }: { chapter: Chapter }) {
 
   const chapterNumber = CHAPTERS.indexOf(chapter) + 1;
   const nextChapter = CHAPTERS[chapterNumber];
+  // Гість пройшов останній доступний розділ — далі лише з акаунтом
+  const guest = useIsGuest();
+  const signIn = nextChapter !== undefined && needsSignIn(nextChapter, guest);
   const step = chapter.steps[index]!;
   const isLast = index === chapter.steps.length - 1;
   const solved = isQuest(step) && progress.completed.includes(step.id);
@@ -110,7 +114,9 @@ export function ChapterPlayer({ chapter }: { chapter: Chapter }) {
       {chapterDone && isLast && (
         <section className="chapter-done" role="status">
           <h2>🎉 Розділ «{chapter.title}» пройдено!</h2>
-          {nextChapter ? (
+          {signIn ? (
+            <p>{SIGN_IN_TEXT} Твій сад і зірочки перейдуть в акаунт.</p>
+          ) : nextChapter ? (
             <p>
               Відкрито розділ {chapterNumber + 1} «{nextChapter.title}» і нову зону саду —{" "}
               {nextChapter.zone.emoji} {nextChapter.zone.name}.
@@ -119,10 +125,16 @@ export function ChapterPlayer({ chapter }: { chapter: Chapter }) {
             <p>Нові розділи — незабаром. А поки відновлюй сад!</p>
           )}
           <div className="actions">
-            {nextChapter && (
-              <a href={`#quests/${nextChapter.id}`} className="button">
-                Наступний розділ →
+            {signIn ? (
+              <a href="#account" className="button">
+                Увійти →
               </a>
+            ) : (
+              nextChapter && (
+                <a href={`#quests/${nextChapter.id}`} className="button">
+                  Наступний розділ →
+                </a>
+              )
             )}
             {gardenButton}
           </div>

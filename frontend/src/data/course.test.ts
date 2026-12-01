@@ -5,6 +5,7 @@ import { BLANK } from "../game/check-answer.ts";
 import {
   CHAPTERS,
   currentChapter,
+  GUEST_CHAPTERS,
   isChapterOpen,
   isQuest,
   questsOf,
@@ -77,5 +78,14 @@ describe("відкриття розділів", () => {
     expect(isChapterOpen(second!, firstQuestIds.slice(1))).toBe(false);
     expect(isChapterOpen(second!, firstQuestIds)).toBe(true);
     expect(currentChapter(firstQuestIds)).toBe(second);
+  });
+
+  it("гостю відкриті лише перші GUEST_CHAPTERS розділів", () => {
+    const everything = CHAPTERS.flatMap((chapter) => questsOf(chapter).map((q) => q.id));
+    const forGuest = CHAPTERS.filter((chapter) => isChapterOpen(chapter, everything, true));
+    expect(forGuest).toEqual(CHAPTERS.slice(0, GUEST_CHAPTERS));
+    expect(currentChapter(everything, true)).toBe(CHAPTERS[GUEST_CHAPTERS - 1]);
+    // В акаунті — усе
+    expect(CHAPTERS.every((chapter) => isChapterOpen(chapter, everything))).toBe(true);
   });
 });
