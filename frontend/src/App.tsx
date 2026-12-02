@@ -49,7 +49,10 @@ export default function App() {
     <>
       <TopBar view={view} />
       {/* Прокручується лише ця область — шапка завжди на місці й на всю ширину */}
-      <div className="scroll-area" id={SCROLL_AREA_ID}>
+      <div
+        className={view === "garden" ? "scroll-area scroll-area--garden" : "scroll-area"}
+        id={SCROLL_AREA_ID}
+      >
         {/* Екран займає щонайменше всю висоту — тоді футер завжди внизу */}
         <div className="view">
         {view === "privacy" ? (

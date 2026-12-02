@@ -48,6 +48,13 @@ body,
   scrollbar-gutter: stable;
 }
 
+/* Сад на весь екран нічого не прокручує: місце під смугу прокрутки не потрібне,
+   інакше справа лишається порожня смужка поруч із картою */
+.scroll-area--garden {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
